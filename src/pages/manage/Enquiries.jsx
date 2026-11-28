@@ -12,6 +12,7 @@ import { useAuth } from '../../context/AuthContext'
 import Coupons from '../../components/manage/Coupons'
 import CouponForm from '../../components/manage/CouponForm'
 import { couponValue, couponWhatsapp } from '../../services/coupons'
+import { useBase } from '../../components/manage/base'
 
 const RAW_COLUMNS = ['received_at', 'name', 'phone', 'email', 'property_id', 'room_type', 'budget', 'move_in', 'source', 'message', 'status', 'lost_reason', 'temperature']
 
@@ -25,6 +26,7 @@ const SORTS = [
 ]
 
 export default function Enquiries() {
+  const base = useBase()
   const { property } = useScope()
   const { role } = useAuth()
   const data = useAsync(() => Promise.all([m.loadEnquiries(), m.loadStaffLogins(), m.loadMyFollowUps()]), [])
@@ -104,7 +106,7 @@ export default function Enquiries() {
     actions,
   ]
   const table = (list, title, empty) => (
-    <DataTable key={view} title={title} rows={list} filters={filters} empty={empty} onRowClick={(e) => navigate(`/admin/enquiries/${e.id}`)} columns={columns} />
+    <DataTable key={view} title={title} rows={list} filters={filters} empty={empty} onRowClick={(e) => navigate(`${base}/enquiries/${e.id}`)} columns={columns} />
   )
 
   return (
@@ -120,7 +122,7 @@ export default function Enquiries() {
           <ul className="mt-2 divide-y divide-navy/5 text-sm">
             {dueFollowUps.map((x) => (
               <li key={x.id} className="flex flex-wrap items-center justify-between gap-2 py-1.5">
-                <span><Link className="font-medium underline" to={`/admin/enquiries/${x.enquiries.id}`}>{x.enquiries.name}</Link> · {x.note || 'Follow up'}</span>
+                <span><Link className="font-medium underline" to={`${base}/enquiries/${x.enquiries.id}`}>{x.enquiries.name}</Link> · {x.note || 'Follow up'}</span>
                 <span className={new Date(x.due_at) < new Date() ? 'font-semibold text-red-700' : 'text-slate-600'}>{new Date(x.due_at) < new Date() ? 'Overdue · ' : ''}{formatDateTime(x.due_at)}</span>
               </li>
             ))}
@@ -148,7 +150,7 @@ export default function Enquiries() {
           </div>
         </Modal>
       )}
-      {adding && <AddEnquiry onClose={() => setAdding(false)} onDone={(id) => navigate(`/admin/enquiries/${id}`)} />}
+      {adding && <AddEnquiry onClose={() => setAdding(false)} onDone={(id) => navigate(`${base}/enquiries/${id}`)} />}
       {importing && <ImportCsv onClose={() => setImporting(false)} onDone={() => { setImporting(false); data.reload() }} />}
     </div>
   )
@@ -156,6 +158,7 @@ export default function Enquiries() {
 
 // [Should] Kanban: drag a card to another column (or use its menu on keyboards / phones)
 function Board({ rows, onChanged, filters }) {
+  const base = useBase()
   const [drag, setDrag] = useState(null)
   const [lost, setLost] = useState(null)
   const a = useAction()
@@ -176,7 +179,7 @@ function Board({ rows, onChanged, filters }) {
             <ul className="space-y-2">
               {rows.filter((e) => e.status === s).slice(0, 100).map((e) => (
                 <li key={e.id} draggable onDragStart={() => setDrag(e)} className="cursor-grab rounded-xl border border-navy/10 bg-white p-2 text-sm shadow-sm">
-                  <Link to={`/admin/enquiries/${e.id}`} className="font-medium hover:underline">{e.name}</Link>
+                  <Link to={`${base}/enquiries/${e.id}`} className="font-medium hover:underline">{e.name}</Link>
                   <p className="text-xs text-slate-500">{e.phone} · {label(e.source)}</p>
                   <div className="mt-1 flex items-center justify-between gap-1"><StatusBadge value={e.temperature} />
                     <select aria-label={`Move ${e.name}`} className="rounded border border-navy/20 text-xs" value={e.status} onChange={(ev) => move(e, ev.target.value)}>
@@ -222,6 +225,7 @@ export const ENQUIRY_FIELDS = (properties, brokers = [], campaigns = [], tenants
 ]
 
 function AddEnquiry({ onClose, onDone }) {
+  const base = useBase()
   const { property, properties } = useScope()
   const lists = useAsync(() => Promise.all([m.rows('brokers', '*'), m.rows('campaigns', '*', (q) => q.eq('active', true)), m.loadTenants().catch(() => [])]), [])
   const [v, setV] = useState({ name: '', phone: '', source: 'walk_in', property_id: property || properties[0]?.id })
@@ -243,7 +247,7 @@ function AddEnquiry({ onClose, onDone }) {
   return (
     <Modal title="Add enquiry (walk-in, call…)" onClose={onClose} wide>
       <FormFields value={v} onChange={(x) => { setV(x); if (x.phone !== v.phone) check(x.phone) }} fields={fields} />
-      {dupe && <div className="mt-3"><Notice tone="warn">This mobile already enquired: <Link className="underline" to={`/admin/enquiries/${dupe.id}`}>{dupe.name}</Link> ({label(dupe.status)}). Saving creates a linked duplicate.</Notice></div>}
+      {dupe && <div className="mt-3"><Notice tone="warn">This mobile already enquired: <Link className="underline" to={`${base}/enquiries/${dupe.id}`}>{dupe.name}</Link> ({label(dupe.status)}). Saving creates a linked duplicate.</Notice></div>}
       <ActionMsg action={a} />
       <Button className="mt-3" disabled={a.busy} onClick={save}>Save</Button>
     </Modal>

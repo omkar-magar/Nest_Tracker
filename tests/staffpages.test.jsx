@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -11,9 +11,11 @@ import { db, resetMock, supabase } from './helpers/supabaseMock.js'
 import App from '../src/App'
 import ManagerDashboard from '../src/pages/staff/ManagerDashboard'
 import { homeFor } from '../src/components/Navbar'
+import { ownLink } from '../src/components/manage/base'
+import { Where } from './helpers/render.jsx'
 
 const day = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10) }
-const go = (route) => render(<MemoryRouter initialEntries={[route]}><App /></MemoryRouter>)
+const go = (route) => render(<MemoryRouter initialEntries={[route]}><App /><Where /></MemoryRouter>)
 
 beforeEach(() => {
   resetMock()
@@ -39,26 +41,26 @@ beforeEach(() => {
 })
 
 describe('/staff picks a page by role and designation', () => {
-  it('a manager lands on the manager page', async () => {
+  it('a manager opening /staff is sent to the guest register in their own app', async () => {
     asRole('manager')
     go('/staff')
-    expect(await screen.findByRole('heading', { level: 1, name: 'Manager' })).toBeInTheDocument()
-    expect(screen.getByRole('tab', { name: 'Guest register' })).toHaveAttribute('aria-selected', 'true')
-    expect(screen.getAllByRole('tab')[0]).toHaveAccessibleName('Guest register')
+    const nav = await screen.findByRole('navigation', { name: 'Modules' })
+    expect(screen.getByTestId('where')).toHaveTextContent('/staff/manager/register')
+    expect(within(nav).getByRole('link', { name: 'Guest register' })).toHaveAttribute('href', '/staff/manager/register')
   })
-  it('the manager menu groups tabs, links to the console and closes after a pick', async () => {
+  it('the manager app menu has only manager modules and no way into /admin', async () => {
     asRole('manager')
-    go('/staff/manager')
-    const menu = await screen.findByRole('button', { name: 'Open menu' })
-    expect(menu).toHaveAttribute('aria-expanded', 'false')
-    await userEvent.click(menu)
-    expect(menu).toHaveAttribute('aria-expanded', 'true')
-    expect(screen.getByRole('tablist', { name: 'Me' })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Full console' })).toHaveAttribute('href', '/admin')
-    await userEvent.click(screen.getByRole('tab', { name: 'Today' }))
+    go('/staff/manager/day')
+    expect(await screen.findByRole('heading', { level: 1, name: 'My day' })).toBeInTheDocument()
+    const nav = screen.getByRole('navigation', { name: 'Modules' })
+    expect(within(nav).getByRole('link', { name: 'My day' })).toHaveAttribute('href', '/staff/manager/day')
+    for (const name of ['Settings & users', 'Recent activity', 'Registrations', 'Website & bookings']) {
+      expect(within(nav).queryByRole('link', { name })).not.toBeInTheDocument()
+    }
+    const hrefs = screen.getAllByRole('link').map((l) => l.getAttribute('href'))
+    expect(hrefs.filter((h) => h?.startsWith('/admin'))).toEqual([])
     expect(screen.getByRole('tab', { name: 'Today' })).toHaveAttribute('aria-selected', 'true')
-    expect(menu).toHaveAttribute('aria-expanded', 'false')
-    expect(screen.getByRole('heading', { level: 2, name: 'Today' })).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: 'Team' })).toBeInTheDocument()
   })
   it('a caretaker lands on the caretaker page', async () => {
     asRole('employee')
@@ -88,7 +90,7 @@ describe('/staff picks a page by role and designation', () => {
     expect(await screen.findByText('Your account (manager) cannot open this area.')).toBeInTheDocument()
   })
   it('the Dashboard link sends a manager to their page', () => {
-    expect(homeFor('manager')).toBe('/staff/manager')
+    expect(homeFor('manager')).toBe('/staff/manager/register')
   })
 })
 
@@ -113,7 +115,6 @@ describe('Manager page', () => {
     expect(screen.getByText('B wing')).toBeInTheDocument()
     expect(screen.getByText('Partially paid')).toBeInTheDocument()
     expect(screen.getByText(/7 of 10 beds booked in the app/)).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Full console' })).toHaveAttribute('href', '/admin')
   })
   it('Team shows who has checked in and lets the manager approve leave', async () => {
     db.tables.staff_members = { data: [
@@ -131,15 +132,40 @@ describe('Manager page', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Approve' }))
     expect(supabase.rpc).toHaveBeenCalledWith('decide_leave', { p_id: 'l1', p_approve: true })
   })
-  it('Complaints lists only open tickets', async () => {
-    db.tables.complaints = { data: [
-      { id: 'c1', ticket_no: 11, title: 'Tap leaking', category: 'plumbing', status: 'assigned', priority: 'high', rooms: { room_no: '101' }, due_at: '2026-11-22T10:00:00Z' },
-      { id: 'c2', ticket_no: 12, title: 'Old fan issue', category: 'electrical', status: 'closed', priority: 'low', rooms: { room_no: '102' } },
-    ], error: null }
-    open()
-    await userEvent.click(await screen.findByRole('tab', { name: 'Complaints' }))
-    expect(await screen.findByText('Tap leaking')).toBeInTheDocument()
-    expect(screen.queryByText('Old fan issue')).not.toBeInTheDocument()
-    expect(screen.getByText('Open complaints (1)')).toBeInTheDocument()
+})
+
+describe('one app per role', () => {
+  it('a manager following an old /admin link lands on the same page in the manager app', async () => {
+    asRole('manager')
+    go('/admin/tenants?q=101')
+    await screen.findByRole('navigation', { name: 'Modules' })
+    expect(screen.getByTestId('where')).toHaveTextContent('/staff/manager/tenants?q=101')
+  })
+  it('the owner following a manager-app link lands in /admin', async () => {
+    asRole('admin')
+    go('/staff/manager/complaints')
+    await screen.findByRole('navigation', { name: 'Modules' })
+    expect(screen.getByTestId('where')).toHaveTextContent('/admin/complaints')
+  })
+  it.each([
+    ['admin', '/staff'],
+    ['admin', '/staff/caretaker'],
+    ['employee', '/admin'],
+    ['employee', '/staff/manager'],
+    ['customer', '/admin'],
+    ['customer', '/staff'],
+  ])('%s cannot open %s', async (role, path) => {
+    asRole(role)
+    go(path)
+    expect(await screen.findByText(`Your account (${role}) cannot open this area.`)).toBeInTheDocument()
+    expect(screen.queryByRole('navigation', { name: 'Modules' })).not.toBeInTheDocument()
+  })
+  it('stored /admin links in notifications point at the reader’s own app', () => {
+    expect(ownLink('/admin/complaints?open=5', 'manager')).toBe('/staff/manager/complaints?open=5')
+    expect(ownLink('/admin', 'manager')).toBe('/staff/manager')
+    expect(ownLink('/admin/enquiries/7', 'sales')).toBe('/staff/sales/enquiries/7')
+    expect(ownLink('/admin/reports', 'admin')).toBe('/admin/reports')
+    expect(ownLink('/administer', 'manager')).toBe('/administer')
+    expect(ownLink('/staff#tasks', 'employee')).toBe('/staff#tasks')
   })
 })

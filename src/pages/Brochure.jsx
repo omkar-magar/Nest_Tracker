@@ -2,10 +2,13 @@ import useCatalog from '../hooks/useCatalog'
 import { availability, priceLabel } from '../services/catalog'
 import { brand, highlights } from '../data/site'
 import { Button, CardGridSkeleton, ErrorBox } from '../components/ui'
+import { useAuth } from '../context/AuthContext'
+import { BASES } from '../components/manage/base'
 
 // PRD 9.4 shareable brochure built from live data. "Save as PDF" in the print dialog makes the file to share.
 export default function Brochure() {
   const { data, error, loading, reload } = useCatalog()
+  const { role } = useAuth()
   if (loading) return <div className="p-6"><CardGridSkeleton /></div>
   if (error) return <div className="p-6"><ErrorBox error={error} onRetry={reload} /></div>
   const rooms = data.rooms.map((r) => ({ r, a: availability(r) }))
@@ -13,7 +16,7 @@ export default function Brochure() {
   return (
     <div className="mx-auto max-w-3xl bg-white p-8 text-navy print:p-0">
       <div className="mb-6 flex justify-end gap-2 print:hidden">
-        <Button variant="outline" to="/admin/beds">Back</Button>
+        <Button variant="outline" to={`${BASES[role] ?? '/admin'}/beds`}>Back</Button>
         <Button onClick={() => window.print()}>Print / save as PDF</Button>
       </div>
       <header className="flex items-center gap-4 border-b border-navy/10 pb-4">

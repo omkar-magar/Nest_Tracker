@@ -1,27 +1,24 @@
 import { useState } from 'react'
 import useAsync from '../../hooks/useAsync'
 import Shell from '../../components/dashboard/Shell'
-import RoomsBoard from '../../components/dashboard/RoomsBoard'
 import DuesTable from '../../components/dashboard/DuesTable'
 import DataTable from '../../components/manage/DataTable'
-import NotificationBell from '../../components/NotificationBell'
-import GuestRegister from '../../components/register/GuestRegister'
-import { WingCoupons } from '../../components/manage/Coupons'
 import { STATUS_TEXT, departures, registerSummary } from '../../services/register'
 import { ActionMsg, H3, Load, Small, StatusBadge, useAction } from '../../components/manage/kit'
 import { Button, Empty, ErrorBox, Notice, Spinner, Stat } from '../../components/ui'
 import { staffOverview } from '../../services/api'
 import * as m from '../../services/manage'
-import { addDays, complaintCategory, label, ymd } from '../../services/pg'
+import { addDays, label, ymd } from '../../services/pg'
 import { formatDate, formatDateTime, rupees } from '../../services/format'
 import { MyLeave, MyPayslips, Notices, Today } from './StaffSelf'
+import { useBase } from '../../components/manage/base'
 
-// The property manager's day: beds, dues, arrivals and departures, the team on shift and open complaints.
-// Anything deeper (check-in forms, billing, payroll) opens in the full console at /admin.
-const OPEN = ['new', 'assigned', 'in_progress']
+// "My day" in the manager's app (/staff/manager/day): dues, arrivals and departures, the team on shift, own leave.
+// The register, beds, complaints, billing and the rest are the console modules beside it in the same app.
 const within = (days) => (r) => r.date && String(r.date).slice(0, 10) <= addDays(ymd(), days)
 
 function Overview() {
+  const base = useBase()
   return (
     <Load loader={() => Promise.all([m.ownerDashboard(null), registerSummary(null)])}>
       {([d, reg]) => {
@@ -33,9 +30,9 @@ function Overview() {
         return (
           <div>
             <div className="flex flex-wrap gap-2">
-              <Button to="/admin/checkin" variant="sun">Check in a tenant</Button>
-              <Button to="/admin/billing" variant="outline">Record a payment</Button>
-              <Button to="/admin/tenants" variant="outline">Tenants</Button>
+              <Button to={`${base}/checkin`} variant="sun">Check in a tenant</Button>
+              <Button to={`${base}/billing`} variant="outline">Record a payment</Button>
+              <Button to={`${base}/tenants`} variant="outline">Tenants</Button>
             </div>
             <H3>Guests and rooms</H3>
             <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
@@ -88,6 +85,7 @@ function Overview() {
 }
 
 function Team() {
+  const base = useBase()
   const a = useAction()
   return (
     <Load loader={() => m.loadTeamToday(ymd())}>
@@ -103,7 +101,7 @@ function Team() {
         return (
           <div className="space-y-6">
             <section>
-              <H3 action={<Button to="/admin/staff" variant="outline">Attendance and roster</Button>}>Team today · {formatDate(new Date())}</H3>
+              <H3 action={<Button to={`${base}/staff`} variant="outline">Attendance and roster</Button>}>Team today · {formatDate(new Date())}</H3>
               {staff.length === 0 ? <Empty title="No staff linked to your property yet" /> : (
                 <ul className="grid gap-3 sm:grid-cols-2">
                   {staff.map((s) => (
@@ -142,29 +140,6 @@ function Team() {
   )
 }
 
-function OpenComplaints() {
-  return (
-    <Load loader={() => m.loadComplaints()}>
-      {(list) => {
-        const open = list.filter((c) => OPEN.includes(c.status))
-        return (
-          <div>
-            <H3 action={<Button to="/admin/complaints" variant="outline">Open complaint board</Button>}>Open complaints ({open.length})</H3>
-            <DataTable title="Open complaints" rows={open} empty="No open complaints" columns={[
-              { key: 'ticket_no', label: 'Ticket', render: (c) => `#${c.ticket_no}` },
-              { key: 'title', label: 'Issue', value: (c) => `${c.title} ${complaintCategory(c.category)}`, render: (c) => <>{c.title}<span className="block text-xs text-slate-500">{complaintCategory(c.category)}</span></> },
-              { key: 'where', label: 'Where', value: (c) => (c.is_common_area ? 'Common area' : `Room ${c.rooms?.room_no ?? ''}`) },
-              { key: 'priority', label: 'Priority', render: (c) => <StatusBadge value={c.priority} /> },
-              { key: 'status', label: 'Status', render: (c) => <StatusBadge value={c.status} /> },
-              { key: 'due_at', label: 'Due', render: (c) => formatDateTime(c.due_at), value: (c) => c.due_at },
-            ]} />
-          </div>
-        )
-      }}
-    </Load>
-  )
-}
-
 function Customers() {
   const { data, error, loading, reload } = useAsync(staffOverview, [])
   if (loading) return <Spinner label="Loading customers" />
@@ -172,29 +147,23 @@ function Customers() {
   return <DuesTable rows={data} />
 }
 
-const TABS = [['register', 'Guest register', 'Work', 'list'], ['today', 'Today', 'Work', 'home'], ['team', 'Team', 'Work', 'users'],
-  ['complaints', 'Complaints', 'Work', 'wrench'], ['rooms', 'Rooms and beds', 'Work', 'bed'], ['customers', 'Customers and dues', 'Work', 'rupee'],
-  ['coupons', 'Coupons', 'Work', 'tag'],
-  ['me', 'My attendance', 'Me', 'clock'], ['leave', 'My leave', 'Me', 'calendar'], ['payslips', 'Payslips', 'Me', 'receipt'], ['notices', 'Notices', 'Me', 'bell']]
-// check-in forms, billing, payroll and reports live in the full console
-const LINKS = [['/admin', 'Full console', 'sliders']]
+const TABS = [['today', 'Today'], ['team', 'Team'], ['customers', 'Customers and dues'],
+  ['me', 'My attendance'], ['leave', 'My leave'], ['payslips', 'Payslips'], ['notices', 'Notices']]
 
 export default function ManagerDashboard() {
-  // the guest register is the first thing a manager sees (a ?changes= link from the AI guide lands there too)
-  const [tab, setTab] = useState('register')
+  const [tab, setTab] = useState('today')
   return (
-    <Shell title="Manager" tabs={TABS} links={LINKS} tab={tab} onTab={setTab} actions={<NotificationBell />}>
-      {tab === 'today' && <Overview />}
-      {tab === 'register' && <GuestRegister />}
-      {tab === 'team' && <Team />}
-      {tab === 'complaints' && <OpenComplaints />}
-      {tab === 'rooms' && <RoomsBoard canManage />}
-      {tab === 'customers' && <Customers />}
-      {tab === 'coupons' && <WingCoupons />}
-      {tab === 'me' && <Today />}
-      {tab === 'leave' && <MyLeave />}
-      {tab === 'payslips' && <MyPayslips />}
-      {tab === 'notices' && <Notices />}
-    </Shell>
+    <div>
+      <h1 className="text-xl font-bold text-navy">My day</h1>
+      <Shell embedded title="My day" tabs={TABS} tab={tab} onTab={setTab}>
+        {tab === 'today' && <Overview />}
+        {tab === 'team' && <Team />}
+        {tab === 'customers' && <Customers />}
+        {tab === 'me' && <Today />}
+        {tab === 'leave' && <MyLeave />}
+        {tab === 'payslips' && <MyPayslips />}
+        {tab === 'notices' && <Notices />}
+      </Shell>
+    </div>
   )
 }

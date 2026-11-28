@@ -198,7 +198,7 @@ export function Tools({ pid, guests, roomNos, wings = [], onChanged }) {
   const [wing, setWing] = useState(wings[0] ?? '')
   const [withPast, setWithPast] = useState(true)
   const a = useAction()
-  const base = `${window.location.origin}/staff/manager`
+  const base = `${window.location.origin}/staff/manager/register`
   const guide = r.guideText(base, roomNos)
   const copy = (text, msg) => a.run(() => navigator.clipboard.writeText(text), msg)
 

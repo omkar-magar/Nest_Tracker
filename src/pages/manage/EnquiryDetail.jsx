@@ -10,8 +10,10 @@ import { ENQUIRY_STATUSES, addDays, label, ymd } from '../../services/pg'
 import { formatDate, formatDateTime, whatsappLink } from '../../services/format'
 import CouponForm from '../../components/manage/CouponForm'
 import { couponWhatsapp } from '../../services/coupons'
+import { useBase } from '../../components/manage/base'
 
 export default function EnquiryDetail() {
+  const base = useBase()
   const { id } = useParams()
   const { role } = useAuth()
   const { properties } = useScope()
@@ -38,13 +40,13 @@ export default function EnquiryDetail() {
   }
   // PRD 8.2 one-click convert: registration opens pre-filled; check-in then links the stay to this lead
   const convert = () => {
-    if (e.converted_customer_id) navigate(`/admin/checkin?tenant=${e.converted_customer_id}&enquiry=${e.id}`)
-    else navigate(`/admin/tenants?new=1&name=${encodeURIComponent(e.name)}&phone=${e.phone}&email=${encodeURIComponent(e.email)}&property=${e.property_id ?? ''}&enquiry=${e.id}`)
+    if (e.converted_customer_id) navigate(`${base}/checkin?tenant=${e.converted_customer_id}&enquiry=${e.id}`)
+    else navigate(`${base}/tenants?new=1&name=${encodeURIComponent(e.name)}&phone=${e.phone}&email=${encodeURIComponent(e.email)}&property=${e.property_id ?? ''}&enquiry=${e.id}`)
   }
 
   return (
     <div>
-      <Link to="/admin/enquiries" className="text-sm underline">← All enquiries</Link>
+      <Link to={`${base}/enquiries`} className="text-sm underline">← All enquiries</Link>
       {coupon === 'new' && <CouponForm enquiry={e} onClose={() => setCoupon(null)} onDone={(c) => { setCoupon(c); reload() }} />}
       {coupon && coupon !== 'new' && (
         <div className="mt-3"><Notice tone="ok">Coupon <strong className="font-mono">{coupon.code}</strong> made for {e.name}.{' '}
@@ -57,7 +59,7 @@ export default function EnquiryDetail() {
           <p className="text-sm text-slate-600">{e.phone}{e.email ? ` · ${e.email}` : ''} · received {formatDateTime(e.received_at)} via {label(e.source)}{e.campaigns ? ` (${e.campaigns.name})` : ''}</p>
           <div className="mt-2 flex flex-wrap gap-2">
             <StatusBadge value={e.status} /><StatusBadge value={e.temperature} />{e.opted_out && <StatusBadge value="opted out" />}
-            {e.duplicate_of && <Link className="text-xs underline" to={`/admin/enquiries/${e.duplicate_of}`}>Same mobile as an earlier enquiry</Link>}
+            {e.duplicate_of && <Link className="text-xs underline" to={`${base}/enquiries/${e.duplicate_of}`}>Same mobile as an earlier enquiry</Link>}
           </div>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -69,7 +71,7 @@ export default function EnquiryDetail() {
             onClick={() => m.logLeadActivity(e.id, 'whatsapp', 'sent', 'Opened WhatsApp chat').then(reload).catch(() => {})}>WhatsApp</Button>
           {['admin', 'manager'].includes(role) && <Button variant="outline" onClick={() => setCoupon('new')}>Send coupon</Button>}
           {e.status !== 'booked' && <Button variant="sun" onClick={convert}>Convert to tenant</Button>}
-          {e.status !== 'booked' && <Button variant="outline" to="/admin/beds">Reserve a bed</Button>}
+          {e.status !== 'booked' && <Button variant="outline" to={`${base}/beds`}>Reserve a bed</Button>}
         </div>
       </div>
       <ActionMsg action={a} />

@@ -10,8 +10,10 @@ import * as m from '../../services/manage'
 import { CHARGE_KINDS, ID_TYPES, INVOICE_TONES, PAY_MODES, addDays, bedState, invoiceState, label, maskId, owed, ymd } from '../../services/pg'
 import { agreementPdf, invoicePdf, receiptPdf } from '../../services/pdfDocs'
 import { formatDate, formatDateTime, rupees } from '../../services/format'
+import { useBase } from '../../components/manage/base'
 
 export default function TenantDetail() {
+  const base = useBase()
   const { id } = useParams()
   const { state } = useLocation()
   const t = useAsync(() => m.loadTenant(id), [id])
@@ -26,7 +28,7 @@ export default function TenantDetail() {
   const credit = d.credits.reduce((s, c) => s + c.amount, 0)
   return (
     <div>
-      <Link to="/admin/tenants" className="text-sm underline">← All tenants</Link>
+      <Link to={`${base}/tenants`} className="text-sm underline">← All tenants</Link>
       {state?.checkedIn && <div className="mt-3"><Notice tone="ok">Checked in. The bed is now occupied and the first invoice is ready.</Notice></div>}
       <div className="mt-3 flex flex-wrap items-start justify-between gap-3">
         <div>
@@ -51,7 +53,7 @@ export default function TenantDetail() {
         {tab === 'agreement' && <AgreementTab d={d} stay={stay} customerId={id} reload={t.reload} />}
         {tab === 'complaints' && (
           <DataTable title="Complaints" rows={d.complaints} columns={[
-            { key: 'ticket_no', label: '#', render: (c) => <Link className="underline" to={`/admin/complaints?open=${c.id}`}>#{c.ticket_no}</Link>, value: (c) => c.ticket_no },
+            { key: 'ticket_no', label: '#', render: (c) => <Link className="underline" to={`${base}/complaints?open=${c.id}`}>#{c.ticket_no}</Link>, value: (c) => c.ticket_no },
             { key: 'title', label: 'Issue' }, { key: 'status', label: 'Status', render: (c) => <StatusBadge value={c.status} /> },
             { key: 'created_at', label: 'Raised', render: (c) => formatDate(c.created_at) }, { key: 'cost', label: 'Cost', render: (c) => rupees(c.cost) },
           ]} />
@@ -165,12 +167,13 @@ function RejectDoc({ doc, onClose, onDone }) {
 
 // ---------------------------------------------------------------- stay: notice, transfer, check-out, checklist
 function StayTab({ d, stay, reload }) {
+  const base = useBase()
   const [modal, setModal] = useState('')
   const deposit = stay && d.deposits.find((x) => x.booking_id === stay.id)
   const past = d.bookings.filter((b) => b !== stay)
   return (
     <div className="space-y-6">
-      {!stay ? <Notice>No current stay. <Link className="underline" to={`/admin/checkin?tenant=${d.profile.id}`}>Check this tenant in</Link>.</Notice> : (
+      {!stay ? <Notice>No current stay. <Link className="underline" to={`${base}/checkin?tenant=${d.profile.id}`}>Check this tenant in</Link>.</Notice> : (
         <Card>
           <dl className="grid grid-cols-2 gap-3 md:grid-cols-4">
             <Fact k="Room / beds">{stay.rooms.room_no} · {stay.booking_beds.filter((b) => b.active).map((b) => b.beds.code).join(', ')}</Fact>

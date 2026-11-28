@@ -110,9 +110,9 @@ describe('Login', () => {
   it.each([
     ['customer', 'customer', '/account'],
     ['employee', 'employee', '/staff'],
-    ['employee', 'admin', '/staff'],
+    ['employee', 'manager', '/staff/manager/register'],
+    ['employee', 'sales', '/staff/sales'],
     ['admin', 'admin', '/admin'],
-    ['admin', 'manager', '/admin/register'],
   ])('%s login: a signed-in %s goes straight to %s', (audience, role, dest) => {
     asRole(role)
     at(audience)

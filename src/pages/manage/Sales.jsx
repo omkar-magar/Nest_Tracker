@@ -9,6 +9,7 @@ import { Button, Card, Notice, Stat, inputCls } from '../../components/ui'
 import * as m from '../../services/manage'
 import { ENQUIRY_STATUSES, LEAD_SOURCES, PAY_MODES, addDays, label, monthStart, ymd } from '../../services/pg'
 import { formatDate, formatDateTime, rupees } from '../../services/format'
+import { useBase } from '../../components/manage/base'
 
 export default function Sales() {
   const { role } = useAuth()
@@ -85,6 +86,7 @@ function SalesReports({ manager }) {
 }
 
 function Visits() {
+  const base = useBase()
   const a = useAction()
   return (
     <Load loader={m.loadVisits}>
@@ -92,7 +94,7 @@ function Visits() {
         <>
           <DataTable title="Site visits" rows={list} columns={[
             { key: 'scheduled_at', label: 'When', render: (v) => formatDateTime(v.scheduled_at), value: (v) => v.scheduled_at },
-            { key: 'name', label: 'Lead', render: (v) => <Link className="underline" to={`/admin/enquiries/${v.enquiries?.id}`}>{v.enquiries?.name}</Link>, value: (v) => v.enquiries?.name },
+            { key: 'name', label: 'Lead', render: (v) => <Link className="underline" to={`${base}/enquiries/${v.enquiries?.id}`}>{v.enquiries?.name}</Link>, value: (v) => v.enquiries?.name },
             { key: 'phone', label: 'Mobile', value: (v) => v.enquiries?.phone }, { key: 'property_id', label: 'Property' },
             { key: 'status', label: 'Status', render: (v) => <StatusBadge value={v.status} tones={{ visited: 'green', no_show: 'red' }} />, value: (v) => v.status },
             { key: 'reminder', label: 'Reminder sent', value: (v) => (v.reminder_sent_at ? formatDateTime(v.reminder_sent_at) : '') },

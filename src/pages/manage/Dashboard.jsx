@@ -9,6 +9,7 @@ import { Notice, inputCls } from '../../components/ui'
 import { ago, loadAdminDashboard, pctChange } from '../../services/dashboard'
 import { departures, withRegister } from '../../services/register'
 import { formatDate, rupees } from '../../services/format'
+import { useBase } from '../../components/manage/base'
 
 // PRD 7.1: this month's money, income vs expenses, where the money went, what needs attention, occupancy,
 // recent activity and bills coming up; then the wing-by-wing table and upcoming stays.
@@ -171,16 +172,18 @@ function pendingHint(r, rent, m) {
   return parts.join(' · ')
 }
 
+// paths are relative to the console base (/admin for the owner, /staff/manager for a manager)
 const ACTIONS = [
-  ['/admin/register', 'userPlus', 'Add guest', 'bg-chart-1 text-white hover:bg-chart-1/90'],
-  ['/admin/expenses', 'plus', 'Add expense', 'bg-chart-1/10 text-navy hover:bg-chart-1/20'],
-  ['/admin/billing', 'card', 'Record payment', 'bg-chart-3/15 text-navy hover:bg-chart-3/25'],
-  ['/admin/complaints?new=1', 'wrench', 'Raise maintenance', 'bg-chart-4/15 text-navy hover:bg-chart-4/25'],
-  ['/admin/tenants?new=1', 'userPlus', 'Add tenant', 'bg-chart-1/10 text-navy hover:bg-chart-1/20'],
-  ['/admin/reports', 'doc', 'View reports', 'bg-chart-2/15 text-navy hover:bg-chart-2/25'],
+  ['/register', 'userPlus', 'Add guest', 'bg-chart-1 text-white hover:bg-chart-1/90'],
+  ['/expenses', 'plus', 'Add expense', 'bg-chart-1/10 text-navy hover:bg-chart-1/20'],
+  ['/billing', 'card', 'Record payment', 'bg-chart-3/15 text-navy hover:bg-chart-3/25'],
+  ['/complaints?new=1', 'wrench', 'Raise maintenance', 'bg-chart-4/15 text-navy hover:bg-chart-4/25'],
+  ['/tenants?new=1', 'userPlus', 'Add tenant', 'bg-chart-1/10 text-navy hover:bg-chart-1/20'],
+  ['/reports', 'doc', 'View reports', 'bg-chart-2/15 text-navy hover:bg-chart-2/25'],
 ]
 
 export default function Dashboard() {
+  const base = useBase()
   const { property } = useScope()
   const { profile, role } = useAuth()
   const [period, setPeriod] = useState(0)
@@ -269,14 +272,14 @@ export default function Dashboard() {
                 <div className="lg:col-span-5">
                   {trend.length > 0 ? (
                     <BarChart title="Income vs expenses" height={240}
-                      action={<Link to="/admin/reports" className="flex items-center gap-1 rounded-full bg-chart-1/10 px-3 py-1 text-xs font-semibold hover:bg-chart-1/20 focus-visible:outline-2 focus-visible:outline-navy">View report<Icon name="arrow" className="h-3.5 w-3.5" /></Link>}
+                      action={<Link to={`${base}/reports`} className="flex items-center gap-1 rounded-full bg-chart-1/10 px-3 py-1 text-xs font-semibold hover:bg-chart-1/20 focus-visible:outline-2 focus-visible:outline-navy">View report<Icon name="arrow" className="h-3.5 w-3.5" /></Link>}
                       data={trend.map((t) => ({ label: monthName(t.month), income: Number(t.revenue), expense: Number(t.expenses) }))}
                       series={[{ key: 'income', label: 'Income' }, { key: 'expense', label: 'Expenses' }]} />
                   ) : <div className={card}><p className="text-sm text-slate-600">No income or expenses recorded yet.</p></div>}
                 </div>
 
                 <section className={`${card} lg:col-span-4`} aria-label="Expense breakdown">
-                  <PanelHead icon="pie" title="Expense breakdown" to="/admin/expenses" link="View details" />
+                  <PanelHead icon="pie" title="Expense breakdown" to={`${base}/expenses`} link="View details" />
                   {breakdown.total > 0 ? <ExpenseDonut breakdown={breakdown} />
                     : <p className="text-sm text-slate-600">No approved expenses for {periodLabel.toLowerCase()}.</p>}
                 </section>
@@ -284,13 +287,13 @@ export default function Dashboard() {
                 <section className={`${card} lg:col-span-3`} aria-label="Quick alerts">
                   <PanelHead icon="bell" title="Quick alerts" badge={alerts.filter(Boolean).length} />
                   <ul className="space-y-2">
-                    <Alert to={regDue || !rent.overdueTenants ? '/admin/register' : '/admin/billing'} icon="alert" tint="border-red-200 bg-red-50" title="Rent pending" urgent={rentAlert > 0}
+                    <Alert to={regDue || !rent.overdueTenants ? `${base}/register` : `${base}/billing`} icon="alert" tint="border-red-200 bg-red-50" title="Rent pending" urgent={rentAlert > 0}
                       line={`${rentAlert} guest${rentAlert === 1 ? '' : 's'}${rent.overdueTenants ? ` · ${rent.overdueTenants} overdue in billing` : ''}`} />
-                    <Alert to="/admin/register" icon="calendar" tint="border-chart-2/25 bg-chart-2/10" title="Upcoming check-outs"
+                    <Alert to={`${base}/register`} icon="calendar" tint="border-chart-2/25 bg-chart-2/10" title="Upcoming check-outs"
                       line={`${leaving} guest${leaving === 1 ? '' : 's'} in 7 days`} />
-                    <Alert to="/admin/expenses" icon="doc" tint="border-chart-1/20 bg-chart-1/10" title="Upcoming utility bills"
+                    <Alert to={`${base}/expenses`} icon="doc" tint="border-chart-1/20 bg-chart-1/10" title="Upcoming utility bills"
                       line={`${utilities} bill${utilities === 1 ? '' : 's'} in 7 days`} />
-                    <Alert to="/admin/complaints" icon="wrench" tint="border-chart-4/25 bg-chart-4/10" title="Pending maintenance" urgent={(c.overdue ?? 0) > 0}
+                    <Alert to={`${base}/complaints`} icon="wrench" tint="border-chart-4/25 bg-chart-4/10" title="Pending maintenance" urgent={(c.overdue ?? 0) > 0}
                       line={`${c.open ?? 0} request${c.open === 1 ? '' : 's'}${c.overdue ? ` · ${c.overdue} overdue` : ''}`} />
                   </ul>
                 </section>
@@ -298,7 +301,7 @@ export default function Dashboard() {
 
               <div className="mt-4 grid gap-4 lg:grid-cols-3">
                 <section className={card} aria-label="Occupancy overview">
-                  <PanelHead icon="bed" title="Occupancy overview" to="/admin/register" link="Guest register" />
+                  <PanelHead icon="bed" title="Occupancy overview" to={`${base}/register`} link="Guest register" />
                   <div className="flex flex-wrap items-center gap-5">
                     <OccupancyRing pct={Number(r.occupancy_pct ?? 0)} />
                     <dl className="space-y-3">
@@ -316,13 +319,13 @@ export default function Dashboard() {
                   </p>
                   {b.occupied > 0 && (
                     <p className="mt-1 text-xs text-slate-600">
-                      <Link to="/admin/beds" className="underline focus-visible:outline-2 focus-visible:outline-navy">Bed board</Link>: {b.occupied} of {b.total} beds booked in the app{b.reserved ? ` · ${b.reserved} reserved` : ''}
+                      <Link to={`${base}/beds`} className="underline focus-visible:outline-2 focus-visible:outline-navy">Bed board</Link>: {b.occupied} of {b.total} beds booked in the app{b.reserved ? ` · ${b.reserved} reserved` : ''}
                     </p>
                   )}
                 </section>
 
                 <section className={card} aria-label="Recent activities">
-                  <PanelHead icon="bolt" title="Recent activities" to={role === 'admin' ? '/admin/activity' : '/admin/register'} />
+                  <PanelHead icon="bolt" title="Recent activities" to={role === 'admin' ? `${base}/activity` : `${base}/register`} />
                   {activities.length === 0 ? <p className="text-sm text-slate-600">Nothing yet.</p> : (
                     <ol className="relative space-y-3 border-l-2 border-navy/10 pl-5">
                       {activities.map((a, i) => {
@@ -343,7 +346,7 @@ export default function Dashboard() {
                 </section>
 
                 <section className={card} aria-label="Upcoming bills and payments">
-                  <PanelHead icon="calendar" title="Upcoming bills & payments" to="/admin/expenses" />
+                  <PanelHead icon="calendar" title="Upcoming bills & payments" to={`${base}/expenses`} />
                   {bills.length === 0 ? <p className="text-sm text-slate-600">No recurring bills set up. Add them under Expenses → Recurring.</p> : (
                     <ul className="divide-y divide-navy/5">
                       {bills.slice(0, 5).map((x) => (
@@ -364,7 +367,7 @@ export default function Dashboard() {
 
               <nav aria-label="Quick actions" className="mt-5 flex flex-wrap gap-3">
                 {ACTIONS.map(([to, icon, text, cls]) => (
-                  <Link key={to} to={to} className={`flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold shadow-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-navy ${cls}`}>
+                  <Link key={to} to={base + to} className={`flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold shadow-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-navy ${cls}`}>
                     <Icon name={icon} className="h-4 w-4" />{text}
                   </Link>
                 ))}
@@ -386,7 +389,7 @@ export default function Dashboard() {
                   <DataTable title="Upcoming check-outs" search={false} rows={departures(d.upcoming_checkouts, reg.leaving)} empty="Nobody is leaving soon" columns={[
                     { key: 'date', label: 'Date', render: (r) => formatDate(r.date) },
                     { key: 'name', label: 'Guest', value: (r) => r.name,
-                      render: (r) => (r.customer_id ? <Link className="underline" to={`/admin/tenants/${r.customer_id}`}>{r.name}</Link> : r.name) },
+                      render: (r) => (r.customer_id ? <Link className="underline" to={`${base}/tenants/${r.customer_id}`}>{r.name}</Link> : r.name) },
                     { key: 'room', label: 'Room' },
                     { key: 'notice_date', label: 'Notice given', render: (r) => (r.source === 'register' ? 'Guest register' : formatDate(r.notice_date)) },
                   ]} />

@@ -18,7 +18,8 @@ describe('homeFor', () => {
     expect(homeFor('customer')).toBe('/account')
     expect(homeFor('employee')).toBe('/staff')
     expect(homeFor('admin')).toBe('/admin')
-    expect(homeFor('manager')).toBe('/staff/manager')
+    expect(homeFor('manager')).toBe('/staff/manager/register')
+    expect(homeFor('sales')).toBe('/staff/sales')
   })
   it('sends unknown or missing roles to the login page', () => {
     expect(homeFor(null)).toBe('/login')

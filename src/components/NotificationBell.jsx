@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
+import { ownLink } from './manage/base'
 import useAsync from '../hooks/useAsync'
 import { loadMyNotifications, markNotificationsRead } from '../services/manage'
 import { disablePush, enablePush, pushState, pushSupported } from '../services/push'
@@ -9,7 +10,7 @@ import { formatDateTime } from '../services/format'
 // In-app inbox (notifications with channel 'in_app') plus the switch for phone push alerts.
 // customer: the bell on /account shows only customer-facing notices.
 export default function NotificationBell({ customer = false }) {
-  const { user } = useAuth()
+  const { user, role } = useAuth()
   const { data, reload } = useAsync(() => loadMyNotifications(user.id, { customer }).catch(() => []), [user.id, customer])
   const [open, setOpen] = useState(false)
   const [push, setPush] = useState('unsupported')
@@ -64,7 +65,7 @@ export default function NotificationBell({ customer = false }) {
             <ul className="max-h-80 divide-y divide-navy/5 overflow-y-auto">
               {list.map((n) => (
                 <li key={n.id} className="py-2">
-                  {n.link?.startsWith('/') ? <Link to={n.link} onClick={() => setOpen(false)} className="font-medium hover:underline">{n.subject || 'Update'}</Link>
+                  {n.link?.startsWith('/') ? <Link to={ownLink(n.link, role)} onClick={() => setOpen(false)} className="font-medium hover:underline">{n.subject || 'Update'}</Link>
                     : <p className="font-medium">{n.subject || 'Update'}</p>}
                   <p className="whitespace-pre-line text-xs text-slate-600">{n.body}</p>
                   <p className="text-[11px] text-slate-400">{formatDateTime(n.created_at)}</p>

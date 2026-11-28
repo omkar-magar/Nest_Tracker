@@ -63,10 +63,10 @@ describe('Download page', () => {
     expect(screen.getByText(/Open this page in Safari/)).toBeInTheDocument()
   })
 
-  it('links staff and admins to their own installable apps', () => {
+  it('does not show staff or admin login links to the public', () => {
     setUA(DESKTOP)
     show()
-    expect(screen.getByRole('link', { name: 'Staff login' })).toHaveAttribute('href', '/staff/login')
-    expect(screen.getByRole('link', { name: 'Admin login' })).toHaveAttribute('href', '/admin/login')
+    expect(screen.queryByRole('link', { name: 'Staff login' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Admin login' })).not.toBeInTheDocument()
   })
 })

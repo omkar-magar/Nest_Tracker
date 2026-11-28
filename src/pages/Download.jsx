@@ -117,12 +117,6 @@ export default function Download() {
                 <li>See your bills and raise complaints</li>
                 <li>Notifications from the PG</li>
               </ul>
-              <h2 className="mt-6 font-semibold">Staff and managers</h2>
-              <p className="mt-2 text-sm text-slate-600">Your work app installs separately. Open your login page on your phone, then use the same steps from there.</p>
-              <div className="mt-3 flex flex-wrap gap-2">
-                <Button variant="outline" to="/staff/login">Staff login</Button>
-                <Button variant="outline" to="/admin/login">Admin login</Button>
-              </div>
             </Card>
           </div>
         </section>

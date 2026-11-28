@@ -9,7 +9,6 @@ vi.mock('../src/lib/supabase', () => import('./helpers/supabaseMock.js'))
 import { asRole, setAuth } from './helpers/authMock.js'
 import { db, resetMock, supabase } from './helpers/supabaseMock.js'
 import GuestRegister from '../src/components/register/GuestRegister'
-import ManagerDashboard from '../src/pages/staff/ManagerDashboard'
 import { roomUse } from '../src/components/dashboard/RoomsBoard'
 import { buildPlan, clean, guideText, leavingSoon, parseImport, roomKey, roomSummary, toDate } from '../src/services/register'
 import { ymd } from '../src/services/pg'
@@ -276,9 +275,8 @@ describe('guest register screen', () => {
     asRole('manager')
     const user = userEvent.setup()
     const changes = encodeURIComponent(JSON.stringify([{ op: 'update', match: { room_no: '101', name: 'Amit Rao' }, set: { rent_status: 'paid' } }]))
-    show(<ManagerDashboard />, `/staff/manager?changes=${changes}`)
+    show(<GuestRegister />, `/staff/manager/register?changes=${changes}`)
     const dialog = await screen.findByRole('dialog', { name: 'Review changes from link' })
-    expect(screen.getByRole('tab', { name: 'Guest register' })).toHaveAttribute('aria-selected', 'true')
     expect(within(dialog).getByText(/rent status not_updated → paid/)).toBeInTheDocument()
     expect(supabase.rpc).not.toHaveBeenCalledWith('register_apply', expect.anything())
     await user.click(within(dialog).getByRole('button', { name: 'Apply 1 change' }))

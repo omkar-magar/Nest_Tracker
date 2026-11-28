@@ -6,6 +6,7 @@ import QuickContactBar from './components/QuickContactBar'
 import WhatsAppLeadModal from './components/WhatsAppLeadModal'
 import FloatingShortcuts from './components/FloatingShortcuts'
 import RequireRole from './components/RequireRole'
+import { BASES, ConsoleBase, useBase } from './components/manage/base'
 import { Button, Spinner } from './components/ui'
 import usePwaIdentity from './hooks/usePwaIdentity'
 import Home from './pages/Home'
@@ -54,17 +55,66 @@ const Activity = lazy(() => import('./pages/manage/Activity'))
 const Inventory = lazy(() => import('./pages/manage/Inventory'))
 
 const MANAGE = ['admin', 'manager']
-// sales executives start on their leads; owner and managers on the dashboard
+// sales executives start on their leads; owner and managers on the dashboard.
+// An old manager link with ?changes= (register edits from the AI guide) still opens the register.
 function ManageHome() {
   const { role } = useAuth()
-  return role === 'sales' ? <Navigate to="/admin/enquiries" replace /> : <Dashboard />
+  const base = useBase()
+  const { search } = useLocation()
+  if (role === 'sales') return <Navigate to={`${base}/enquiries`} replace />
+  if (new URLSearchParams(search).has('changes')) return <Navigate to={`${base}/register${search}`} replace />
+  return <Dashboard />
 }
 // the owner gets the registrations pipeline; managers keep the old link into the register
 function RegistrationsHome() {
   const { role } = useAuth()
-  return role === 'admin' ? <Registrations /> : <Navigate to="/admin/register?tab=new" replace />
+  const base = useBase()
+  return role === 'admin' ? <Registrations /> : <Navigate to={`${base}/register?tab=new`} replace />
 }
 const only = (roles, el) => <RequireRole roles={roles} loginPath="/admin/login">{el}</RequireRole>
+
+// One app per role: the owner's console is /admin, a manager's /staff/manager, sales /staff/sales.
+// A signed-in user who opens another role's console (old bookmark, notification link) is moved to the
+// same page in their own app; anyone else gets RequireRole's "cannot open this area".
+function ConsoleArea({ area, loginPath }) {
+  const { role } = useAuth()
+  const { pathname, search, hash } = useLocation()
+  const own = BASES[role]
+  if (own && role !== area) return <Navigate to={own + pathname.slice(BASES[area].length) + search + hash} replace />
+  return (
+    <RequireRole roles={[area]} loginPath={loginPath}>
+      <ConsoleBase.Provider value={BASES[area]}><ManageLayout /></ConsoleBase.Provider>
+    </RequireRole>
+  )
+}
+
+// the console's modules, mounted under each role's base path
+const consoleRoutes = () => (
+  <>
+    <Route index element={<ManageHome />} />
+    <Route path="beds" element={<Beds />} />
+    <Route path="inventory" element={only(MANAGE, <Inventory />)} />
+    <Route path="register" element={only(MANAGE, <Register />)} />
+    <Route path="registrations" element={only(MANAGE, <RegistrationsHome />)} />
+    <Route path="activity" element={only(['admin'], <Activity />)} />
+    <Route path="tenants" element={only(MANAGE, <Tenants />)} />
+    <Route path="tenants/:id" element={only(MANAGE, <TenantDetail />)} />
+    <Route path="checkin" element={only(MANAGE, <CheckIn />)} />
+    <Route path="billing" element={only(MANAGE, <Billing />)} />
+    <Route path="expenses" element={only(MANAGE, <Expenses />)} />
+    <Route path="complaints" element={only(MANAGE, <Complaints />)} />
+    <Route path="enquiries" element={<Enquiries />} />
+    <Route path="enquiries/:id" element={<EnquiryDetail />} />
+    <Route path="coupons" element={only(MANAGE, <Coupons />)} />
+    <Route path="sales" element={<Sales />} />
+    <Route path="staff" element={only(MANAGE, <Staff />)} />
+    <Route path="reports" element={only(MANAGE, <Reports />)} />
+    <Route path="properties" element={only(MANAGE, <Properties />)} />
+    <Route path="settings" element={only(['admin'], <Settings />)} />
+    <Route path="website" element={only(['admin'], <AdminDashboard embedded />)} />
+    <Route path="day" element={only(['manager'], <ManagerDashboard />)} />
+  </>
+)
 
 // New page -> top. Link with a #hash -> scroll to that section once it has rendered.
 function ScrollManager() {
@@ -136,34 +186,13 @@ export default function App() {
 
         <Route element={<AppLayout />}>
           <Route path="staff/login" element={<Login audience="employee" />} />
-          <Route path="staff" element={<RequireRole roles={['employee', 'admin', 'manager']} loginPath="/staff/login"><StaffHome /></RequireRole>} />
-          <Route path="staff/manager" element={<RequireRole roles={['manager', 'admin']} loginPath="/staff/login"><ManagerDashboard /></RequireRole>} />
-          <Route path="staff/caretaker" element={<RequireRole roles={['employee', 'admin']} loginPath="/staff/login"><CaretakerDashboard /></RequireRole>} />
+          <Route path="staff" element={<RequireRole roles={['employee', 'manager', 'sales']} loginPath="/staff/login"><StaffHome /></RequireRole>} />
+          <Route path="staff/caretaker" element={<RequireRole roles={['employee']} loginPath="/staff/login"><CaretakerDashboard /></RequireRole>} />
+          <Route path="staff/manager" element={<ConsoleArea area="manager" loginPath="/staff/login" />}>{consoleRoutes()}</Route>
+          <Route path="staff/sales" element={<ConsoleArea area="sales" loginPath="/staff/login" />}>{consoleRoutes()}</Route>
           <Route path="admin/login" element={<Login audience="admin" />} />
           <Route path="brochure" element={<Brochure />} />
-          <Route path="admin" element={<RequireRole roles={['admin', 'manager', 'sales']} loginPath="/admin/login"><ManageLayout /></RequireRole>}>
-            <Route index element={<ManageHome />} />
-            <Route path="beds" element={<Beds />} />
-            <Route path="inventory" element={only(MANAGE, <Inventory />)} />
-            <Route path="register" element={only(MANAGE, <Register />)} />
-            <Route path="registrations" element={only(MANAGE, <RegistrationsHome />)} />
-            <Route path="activity" element={only(['admin'], <Activity />)} />
-            <Route path="tenants" element={only(MANAGE, <Tenants />)} />
-            <Route path="tenants/:id" element={only(MANAGE, <TenantDetail />)} />
-            <Route path="checkin" element={only(MANAGE, <CheckIn />)} />
-            <Route path="billing" element={only(MANAGE, <Billing />)} />
-            <Route path="expenses" element={only(MANAGE, <Expenses />)} />
-            <Route path="complaints" element={only(MANAGE, <Complaints />)} />
-            <Route path="enquiries" element={<Enquiries />} />
-            <Route path="enquiries/:id" element={<EnquiryDetail />} />
-            <Route path="coupons" element={only(MANAGE, <Coupons />)} />
-            <Route path="sales" element={<Sales />} />
-            <Route path="staff" element={only(MANAGE, <Staff />)} />
-            <Route path="reports" element={only(MANAGE, <Reports />)} />
-            <Route path="properties" element={only(MANAGE, <Properties />)} />
-            <Route path="settings" element={only(['admin'], <Settings />)} />
-            <Route path="website" element={only(['admin'], <AdminDashboard embedded />)} />
-          </Route>
+          <Route path="admin" element={<ConsoleArea area="admin" loginPath="/admin/login" />}>{consoleRoutes()}</Route>
         </Route>
       </Routes>
     </>

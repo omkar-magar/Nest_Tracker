@@ -7,10 +7,12 @@ import { Button, Card, ErrorBox, Field, Notice, TableSkeleton, inputCls } from '
 import * as m from '../../services/manage'
 import { BED_STATES, addDays, bedState, label, ymd } from '../../services/pg'
 import { rupees } from '../../services/format'
+import { useBase } from '../../components/manage/base'
 
 // PRD 3.3 check-in: property > room > vacant bed > tenant > rent > deposit > agreement > confirm. The bed turns
 // Occupied, the deposit is recorded and the first (pro-rata) invoice is created by check_in_tenant().
 export default function CheckIn() {
+  const base = useBase()
   const { property, properties } = useScope()
   const [params] = useSearchParams()
   const navigate = useNavigate()
@@ -77,7 +79,7 @@ export default function CheckIn() {
         agreement_document_id: agreementDocumentId, agreement_end: f.agreement === 'none' ? '' : f.agreement_end,
       })
     })
-    if (id) navigate(`/admin/tenants/${tenant}`, { state: { checkedIn: true } })
+    if (id) navigate(`${base}/tenants/${tenant}`, { state: { checkedIn: true } })
   }
 
   return (

@@ -6,11 +6,12 @@ import { Button, Card, Field, Notice, Spinner, inputCls } from '../components/ui
 import { supabase } from '../lib/supabase'
 import useAsync from '../hooks/useAsync'
 
-// Roles allowed in each area. Admin may use the staff area too; the database still decides what they can read.
+// Roles allowed in each area: one app per role. Managers and sales log in with staff and land in their own app;
+// the admin login is the owner's only.
 const AUDIENCE = {
   customer: { title: 'Log in', roles: ['customer'], after: '/account' },
-  employee: { title: 'Staff log in', roles: ['employee', 'admin', 'manager'], after: '/staff' },
-  admin: { title: 'Admin log in', roles: ['admin', 'manager', 'sales'], after: '/admin' },
+  employee: { title: 'Staff log in', roles: ['employee', 'manager', 'sales'], after: '/staff' },
+  admin: { title: 'Admin log in', roles: ['admin'], after: '/admin' },
 }
 
 export default function Login({ audience = 'customer' }) {
@@ -25,8 +26,8 @@ export default function Login({ audience = 'customer' }) {
 
   const next = params.get('next')
   const allowed = cfg.roles.includes(role)
-  // managers land on the guest register in the console
-  const after = audience === 'admin' && role === 'manager' ? '/admin/register' : cfg.after
+  // managers land on the guest register in their app, sales on their leads
+  const after = role === 'manager' || role === 'sales' ? homeFor(role) : cfg.after
   const [otp, setOtp] = useState(false)
   // ?property=P1 shows that property's name and address: a branded login link per property (PRD 2.1)
   const propertyId = params.get('property')

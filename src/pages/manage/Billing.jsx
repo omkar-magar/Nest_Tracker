@@ -10,8 +10,10 @@ import * as m from '../../services/manage'
 import { INVOICE_TONES, invoiceState, label, monthStart, owed } from '../../services/pg'
 import { invoicePdf } from '../../services/pdfDocs'
 import { formatDate, formatDateTime, rupees, whatsappLink } from '../../services/format'
+import { useBase } from '../../components/manage/base'
 
 export default function Billing() {
+  const base = useBase()
   const [tab, setTab] = useState('invoices')
   const { role } = useAuth()
   return (
@@ -22,12 +24,13 @@ export default function Billing() {
       {tab === 'electricity' && <Electricity />}
       {tab === 'deposits' && <Deposits />}
       {tab === 'outbox' && <Outbox />}
-      {role === 'admin' && <p className="mt-6 text-sm text-slate-600">Rent cycle, due day, late fee rules, reminder schedule and message templates: <Link className="underline" to="/admin/settings">Settings</Link>.</p>}
+      {role === 'admin' && <p className="mt-6 text-sm text-slate-600">Rent cycle, due day, late fee rules, reminder schedule and message templates: <Link className="underline" to={`${base}/settings`}>Settings</Link>.</p>}
     </div>
   )
 }
 
 function Invoices() {
+  const base = useBase()
   const { property } = useScope()
   const [f, setF] = useState({ from: monthStart(), to: '', status: '' })
   const [paying, setPaying] = useState(null)
@@ -58,7 +61,7 @@ function Invoices() {
               )}
               columns={[
                 { key: 'invoice_no', label: 'Invoice' },
-                { key: 'tenant', label: 'Tenant', render: (b) => <Link className="underline" to={`/admin/tenants/${b.customer_id}`}>{b.profiles?.full_name}</Link>, value: (b) => b.profiles?.full_name },
+                { key: 'tenant', label: 'Tenant', render: (b) => <Link className="underline" to={`${base}/tenants/${b.customer_id}`}>{b.profiles?.full_name}</Link>, value: (b) => b.profiles?.full_name },
                 { key: 'room', label: 'Room', value: (b) => b.bookings?.rooms?.room_no },
                 { key: 'description', label: 'For' },
                 { key: 'due_date', label: 'Due', render: (b) => formatDate(b.due_date) },
@@ -83,6 +86,7 @@ function Invoices() {
 
 // PRD 4.5 overdue dashboard + 4.7 outstanding report with ageing, export and one-click reminder
 function Overdue() {
+  const base = useBase()
   const { property } = useScope()
   const [bucket, setBucket] = useState('')
   const a = useAction()
@@ -105,7 +109,7 @@ function Overdue() {
                 </select>
               )}
               columns={[
-                { key: 'tenant', label: 'Tenant', render: (r) => <Link className="underline" to={`/admin/tenants/${r.customer_id}`}>{r.tenant}{r.risk && ' ⚠'}</Link>, value: (r) => r.tenant },
+                { key: 'tenant', label: 'Tenant', render: (r) => <Link className="underline" to={`${base}/tenants/${r.customer_id}`}>{r.tenant}{r.risk && ' ⚠'}</Link>, value: (r) => r.tenant },
                 { key: 'property_id', label: 'Property' }, { key: 'room_no', label: 'Room' }, { key: 'month', label: 'Month' },
                 { key: 'description', label: 'For' }, { key: 'due_date', label: 'Due', render: (r) => formatDate(r.due_date) },
                 { key: 'days_overdue', label: 'Days late' }, { key: 'bucket', label: 'Ageing', value: (r) => (r.days_overdue > 0 ? r.bucket : 'not due') },
@@ -212,6 +216,7 @@ function ConsumerIds() {
 
 // PRD 4.4 deposits per tenant and total held per property
 function Deposits() {
+  const base = useBase()
   const { property } = useScope()
   return (
     <Load loader={() => Promise.all([m.rpc('report_deposits', { p_property: property || null }), m.rpc('report_deposits_held', { p_property: property || null })])} deps={[property]}>
@@ -221,7 +226,7 @@ function Deposits() {
             {held.map((h) => <Stat key={h.property_id} label={`Held · ${h.property_id}`} value={rupees(h.held)} hint={`${rupees(h.pending)} not yet received · ${rupees(h.refunded)} refunded`} />)}
           </div>
           <DataTable title="Security deposits" rows={list} columns={[
-            { key: 'tenant', label: 'Tenant', render: (r) => <Link className="underline" to={`/admin/tenants/${r.customer_id}`}>{r.tenant}</Link>, value: (r) => r.tenant },
+            { key: 'tenant', label: 'Tenant', render: (r) => <Link className="underline" to={`${base}/tenants/${r.customer_id}`}>{r.tenant}</Link>, value: (r) => r.tenant },
             { key: 'property_id', label: 'Property' }, { key: 'room_no', label: 'Room' },
             { key: 'amount', label: 'Agreed', render: (r) => rupees(r.amount) }, { key: 'received', label: 'Received', render: (r) => rupees(r.received) },
             { key: 'received_on', label: 'On', render: (r) => formatDate(r.received_on) }, { key: 'mode', label: 'Mode', value: (r) => label(r.mode) },

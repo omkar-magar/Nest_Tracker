@@ -6,6 +6,7 @@ import useAsync from '../../hooks/useAsync'
 import NotificationBell from '../../components/NotificationBell'
 import AppFrame, { NavGroup, NavItem } from '../../components/dashboard/AppFrame'
 import { ScopeProvider, useScope } from '../../components/manage/kit'
+import { useBase } from '../../components/manage/base'
 import { ErrorBox, Spinner, inputCls } from '../../components/ui'
 import { loadProperties, loadStartProperty, runJobs } from '../../services/manage'
 
@@ -52,9 +53,10 @@ function PropertySwitch() {
 // Header search: opens Tenants filtered by name, phone or room
 function TenantSearch() {
   const navigate = useNavigate()
+  const base = useBase()
   const [q, setQ] = useState('')
   return (
-    <form role="search" className="relative min-w-0 flex-1 md:w-60 md:flex-none" onSubmit={(e) => { e.preventDefault(); if (q.trim()) navigate(`/admin/tenants?q=${encodeURIComponent(q.trim())}`) }}>
+    <form role="search" className="relative min-w-0 flex-1 md:w-60 md:flex-none" onSubmit={(e) => { e.preventDefault(); if (q.trim()) navigate(`${base}/tenants?q=${encodeURIComponent(q.trim())}`) }}>
       <label htmlFor="tenant-search" className="sr-only">Search tenants, rooms</label>
       <Icon name="search" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
       <input id="tenant-search" type="search" placeholder="Search tenants, rooms…" value={q} onChange={(e) => setQ(e.target.value)}
@@ -65,6 +67,7 @@ function TenantSearch() {
 
 export default function ManageLayout() {
   const { role, user } = useAuth()
+  const base = useBase()
   const props = useAsync(() => Promise.all([loadProperties(), loadStartProperty(user?.id)]), [user?.id])
 
   // Timed rules (invoices, reminders, late fees, escalations...) also run from the scheduler; opening the console
@@ -82,14 +85,14 @@ export default function ManageLayout() {
         return (
           <NavGroup key={g} title={g}>
             {items.map(([path, text, , , icon]) => (
-              <NavItem key={path} to={path ? `/admin/${path}` : '/admin'} end={!path} icon={icon} onClick={close}>{text}</NavItem>
+              <NavItem key={path} to={path ? `${base}/${path}` : base} end={!path} icon={icon} onClick={close}>{text}</NavItem>
             ))}
           </NavGroup>
         )
       })}
       {role === 'manager' && (
         <NavGroup title="Me">
-          <NavItem to="/staff/manager" icon="calendar" onClick={close}>My day</NavItem>
+          <NavItem to={`${base}/day`} icon="calendar" onClick={close}>My day</NavItem>
         </NavGroup>
       )}
     </nav>

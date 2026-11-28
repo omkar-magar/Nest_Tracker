@@ -8,10 +8,12 @@ import { TENANT_FIELDS, validateTenant } from '../../components/manage/tenantFie
 import { Button, Notice, inputCls } from '../../components/ui'
 import * as m from '../../services/manage'
 import { formatDate } from '../../services/format'
+import { useBase } from '../../components/manage/base'
 
 const stayOf = (t) => t.bookings.find((b) => ['active', 'pending'].includes(b.status)) ?? null
 
 export default function Tenants() {
+  const base = useBase()
   const { property } = useScope()
   const [params, setParams] = useSearchParams()
   // a search from the header looks through everyone, not only who is staying now
@@ -39,7 +41,7 @@ export default function Tenants() {
           || (filter === 'approval' && r.approval === 'pending') || (filter === 'police' && !['verified', 'not_required'].includes(r.police) && r.stay))
         return (
           <>
-            <DataTable key={params.get('q') ?? ''} initialQuery={params.get('q') ?? ''} title="Tenants" rows={shown} onRowClick={(r) => navigate(`/admin/tenants/${r.id}`)}
+            <DataTable key={params.get('q') ?? ''} initialQuery={params.get('q') ?? ''} title="Tenants" rows={shown} onRowClick={(r) => navigate(`${base}/tenants/${r.id}`)}
               filters={(
                 <>
                   <label className="text-sm"><span className="sr-only">Show</span>
@@ -49,7 +51,7 @@ export default function Tenants() {
                     </select>
                   </label>
                   <Button className="!py-1.5" onClick={() => setParams({ new: '1' })}>Register tenant</Button>
-                  <Button variant="outline" className="!py-1.5" to="/admin/checkin">Check in</Button>
+                  <Button variant="outline" className="!py-1.5" to={`${base}/checkin`}>Check in</Button>
                 </>
               )}
               columns={[
@@ -61,7 +63,7 @@ export default function Tenants() {
                 { key: 'approval', label: 'Approval', render: (r) => <StatusBadge value={r.approval} /> },
                 { key: 'police', label: 'Police verification', render: (r) => <StatusBadge value={r.police} /> },
               ]} />
-            {registering && <RegisterTenant onClose={() => setParams({})} onDone={(id) => { reload(); navigate(`/admin/tenants/${id}`) }} prefill={Object.fromEntries(params)} />}
+            {registering && <RegisterTenant onClose={() => setParams({})} onDone={(id) => { reload(); navigate(`${base}/tenants/${id}`) }} prefill={Object.fromEntries(params)} />}
           </>
         )
       }}
@@ -72,6 +74,7 @@ export default function Tenants() {
 
 // Most current guests live in the guest register (no login), so a header search looks there too
 function RegisterMatches({ q, property }) {
+  const base = useBase()
   const hits = useAsync(() => searchGuests(q, property), [q, property])
   if (!hits.data?.length) return null
   return (
@@ -80,7 +83,7 @@ function RegisterMatches({ q, property }) {
       <ul className="flex flex-wrap gap-2">
         {hits.data.map((g) => (
           <li key={g.id}>
-            <Link to={`/admin/register?wing=${encodeURIComponent(g.property_id)}&q=${encodeURIComponent(g.name)}`}
+            <Link to={`${base}/register?wing=${encodeURIComponent(g.property_id)}&q=${encodeURIComponent(g.name)}`}
               className="block rounded-full border border-navy/15 bg-white px-3 py-1 text-sm hover:border-navy focus-visible:outline-2 focus-visible:outline-navy">
               <span className="font-medium">{g.name}</span> <span className="text-slate-600">· {g.property_id} · Room {g.room_no} · rent {STATUS_TEXT[g.rent_status] ?? g.rent_status}</span>
             </Link>

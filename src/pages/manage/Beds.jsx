@@ -12,9 +12,11 @@ import { guestKey, guestsByRoom, loadStayingGuests } from '../../services/regist
 import { inventoryLine, loadInventory } from '../../services/inventory'
 import { brand } from '../../data/site'
 import { formatDate, rupees, whatsappLink } from '../../services/format'
+import { useBase } from '../../components/manage/base'
 
 // PRD 2.3: colour-coded bed map by floor and room, live; tap a bed to see the tenant, allocate, reserve or block it.
 export default function Beds() {
+  const base = useBase()
   const { property, properties } = useScope()
   const { role } = useAuth()
   const manage = role === 'admin' || role === 'manager'
@@ -100,7 +102,7 @@ export default function Beds() {
 
       {reg.total > 0 && (
         <p className="mb-4 rounded-2xl border border-navy/10 bg-cream px-4 py-3 text-sm">
-          <Link to="/admin/register" className="font-semibold underline focus-visible:outline-2 focus-visible:outline-navy">Guest register</Link>:{' '}
+          <Link to={`${base}/register`} className="font-semibold underline focus-visible:outline-2 focus-visible:outline-navy">Guest register</Link>:{' '}
           {reg.total} guest{reg.total === 1 ? '' : 's'} staying in {reg.rooms} room{reg.rooms === 1 ? '' : 's'}
           {reg.shown < reg.total && ` (${reg.total - reg.shown} in rooms not on this board)`}.
           {' '}Register guests fill their room's free beds in order (A, B, ...), so they count as occupied here and are left out of Share vacancies.
@@ -153,7 +155,7 @@ export default function Beds() {
           <H3>Upcoming vacancies</H3>
           <DataTable title="Upcoming vacancies" rows={upcoming} search={false} empty="No planned check-outs" columns={[
             { key: 'date', label: 'Free from', render: (r) => formatDate(r.date) }, { key: 'bed', label: 'Bed' },
-            { key: 'name', label: 'Current tenant', render: (r) => <Link className="underline" to={r.customer ? `/admin/tenants/${r.customer}` : '/admin/register'}>{r.name}</Link>, value: (r) => r.name },
+            { key: 'name', label: 'Current tenant', render: (r) => <Link className="underline" to={r.customer ? `${base}/tenants/${r.customer}` : `${base}/register`}>{r.name}</Link>, value: (r) => r.name },
             { key: 'notice', label: 'Notice given', render: (r) => formatDate(r.notice) },
           ]} />
         </>
@@ -176,6 +178,7 @@ export default function Beds() {
 }
 
 function BedPanel({ bed, occupant, reservation, manage, onClose, onChanged }) {
+  const base = useBase()
   const st = bed.state
   const navigate = useNavigate()
   const a = useAction()
@@ -202,7 +205,7 @@ function BedPanel({ bed, occupant, reservation, manage, onClose, onChanged }) {
           <p className="font-semibold">{occupant.profiles?.full_name}</p>
           <p>Since {formatDate(occupant.check_in)} · {rupees(occupant.rate)}{occupant.expected_checkout ? ` · leaving ${formatDate(occupant.expected_checkout)}` : ''}</p>
           <div className="mt-2 flex gap-2">
-            <Small to={`/admin/tenants/${occupant.customer_id}`}>Open tenant</Small>
+            <Small to={`${base}/tenants/${occupant.customer_id}`}>Open tenant</Small>
             {occupant.profiles?.phone && <Small href={whatsappLink(occupant.profiles.phone)} target="_blank" rel="noopener">WhatsApp</Small>}
           </div>
         </div>
@@ -212,7 +215,7 @@ function BedPanel({ bed, occupant, reservation, manage, onClose, onChanged }) {
           <p className="font-semibold">{bed.guest.name}</p>
           <p>From the guest register{bed.guest.rent ? ` · ${rupees(bed.guest.rent)}` : ''}{bed.guest.rent_status ? ` · rent ${label(bed.guest.rent_status)}` : ''}
             {bed.guest.expected_checkout ? ` · leaving ${formatDate(bed.guest.expected_checkout)}` : ''}</p>
-          <div className="mt-2"><Small to="/admin/register">Open guest register</Small></div>
+          <div className="mt-2"><Small to={`${base}/register`}>Open guest register</Small></div>
         </div>
       )}
       {reservation && (
@@ -220,7 +223,7 @@ function BedPanel({ bed, occupant, reservation, manage, onClose, onChanged }) {
           <p className="font-semibold">Reserved for {reservation.tenant_name}</p>
           <p>Advance {rupees(reservation.advance_amount)} · holds until {formatDate(reservation.expires_on)}{reservation.phone ? ` · ${reservation.phone}` : ''}</p>
           <div className="mt-2 flex flex-wrap gap-2">
-            {manage && <Small onClick={() => navigate(`/admin/checkin?bed=${bed.id}&reservation=${reservation.id}${reservation.customer_id ? `&tenant=${reservation.customer_id}` : ''}`)}>Check in</Small>}
+            {manage && <Small onClick={() => navigate(`${base}/checkin?bed=${bed.id}&reservation=${reservation.id}${reservation.customer_id ? `&tenant=${reservation.customer_id}` : ''}`)}>Check in</Small>}
             <Small onClick={async () => { if (window.confirm('Cancel this reservation?') && await a.run(() => m.cancelReservation(reservation.id))) onChanged() }}>Cancel reservation</Small>
           </div>
         </div>
@@ -228,7 +231,7 @@ function BedPanel({ bed, occupant, reservation, manage, onClose, onChanged }) {
 
       {st === 'vacant' && (
         <div className="mt-4 flex flex-wrap gap-2">
-          {manage && <Button onClick={() => navigate(`/admin/checkin?bed=${bed.id}`)}>Allocate / check in</Button>}
+          {manage && <Button onClick={() => navigate(`${base}/checkin?bed=${bed.id}`)}>Allocate / check in</Button>}
           <Button variant="outline" onClick={() => setMode('reserve')}>Reserve</Button>
           {manage && <Button variant="outline" onClick={() => setMode('block')}>Block / maintenance</Button>}
         </div>
