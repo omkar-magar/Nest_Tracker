@@ -48,7 +48,9 @@ helpers in `src/services/register.js`; screens in `src/components/register/`.
   brings them back. Only an entry without a name is removed outright.
 - **Change history**: every add, edit, check-out and removal, with who made it; "Restore previous" undoes one entry.
 - **Exports**: Excel, PDF, and Backup (JSON: current guests, past guests, latest 500 history rows).
-- **AI link guide**: the same `?changes=[...]` links as the old page, now pointing at `/staff/manager`. Old links with
+- **Update with AI**: "Open in ChatGPT" / "Open in Claude" open `chatgpt.com/?q=` / `claude.ai/new?q=` (the Android app
+  when installed) with one prompt: link rules, today's date, rooms, empty rooms and the wing's guests (no phone numbers).
+  The AI replies with `<base>/register?wing=P1&changes=[...]` links; the `wing` wins over the header's property. Old links with
   `flat` and labels such as `"Paid"` still work; `delete` / `checkout` checks the guest out (today unless a `date` is given).
   Nothing is saved until Apply.
 

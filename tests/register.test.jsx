@@ -10,7 +10,7 @@ import { asRole, setAuth } from './helpers/authMock.js'
 import { db, resetMock, supabase } from './helpers/supabaseMock.js'
 import GuestRegister from '../src/components/register/GuestRegister'
 import { roomUse } from '../src/components/dashboard/RoomsBoard'
-import { buildPlan, clean, guideText, leavingSoon, parseImport, roomKey, roomSummary, toDate } from '../src/services/register'
+import { aiChatLinks, aiPrompt, buildPlan, clean, leavingSoon, parseImport, readChangesParam, roomKey, roomSummary, toDate } from '../src/services/register'
 import { ymd } from '../src/services/pg'
 
 const guest = (id, room_no, name, extra = {}) => ({
@@ -97,10 +97,23 @@ describe('change links', () => {
     expect(plan.items.map((i) => i.err)).toEqual([
       expect.stringMatching(/3 guests match/), 'Unknown room "999"', 'Already set, no change', expect.stringMatching(/rent_status/)])
   })
-  it('writes a guide with the link base and the room list', () => {
-    const t = guideText('https://x.test/staff/manager', roomNos)
-    expect(t).toContain('https://x.test/staff/manager?changes=')
+  it('writes one prompt with the wing link, today, rooms and the guests without phone numbers', () => {
+    const base = 'https://x.test/admin/register?wing=P1'
+    const t = aiPrompt({ base, wing: 'P1', roomNos, guests: GUESTS, today: '2026-11-30' })
+    expect(t).toContain('https://x.test/admin/register?wing=P1&changes=')
+    expect(t).toContain('Today is 2026-11-30')
     expect(t).toContain('room_no must be one of: 101, 102, 103')
+    expect(t).toContain('101 | Rahul Sinha | 5500 | Paid')
+    expect(t).toContain('EMPTY ROOMS: 103')
+    expect(t).not.toContain('9876543210')
+    // the example link round-trips through the link reader
+    const ex = t.match(/Example link: (\S+)/)[1]
+    expect(buildPlan(readChangesParam(new URL(ex).search), GUESTS, roomNos).items[0].err).toBe('No guest found for {"room_no":"101","name":"Full Name"}')
+  })
+  it('opens the prompt in ChatGPT and Claude', () => {
+    const l = aiChatLinks('hi there & more')
+    expect(l.chatgpt).toBe('https://chatgpt.com/?q=hi%20there%20%26%20more')
+    expect(l.claude).toBe('https://claude.ai/new?q=hi%20there%20%26%20more')
   })
 })
 
@@ -154,6 +167,20 @@ describe('guest register screen', () => {
     expect(screen.getByText('Empty')).toBeInTheDocument()
     expect(screen.getByText('Rooms occupied').nextSibling).toHaveTextContent('2/3')
     expect(screen.getByText('3 people sharing')).toBeInTheDocument()
+  })
+
+  it('opens the AI prompt in ChatGPT or Claude with this wing in the change link', async () => {
+    asRole('manager')
+    const user = userEvent.setup()
+    show(<GuestRegister />)
+    await user.click(await screen.findByRole('tab', { name: 'Import and AI link' }))
+    const gpt = screen.getByRole('link', { name: 'Open in ChatGPT' })
+    expect(gpt).toHaveAttribute('target', '_blank')
+    const prompt = new URL(gpt.href).searchParams.get('q')
+    expect(prompt).toContain('/admin/register?wing=P1&changes=')
+    expect(prompt).toContain('Rahul Sinha')
+    expect(prompt).not.toContain('9876543210')
+    expect(new URL(screen.getByRole('link', { name: 'Open in Claude' }).href).searchParams.get('q')).toBe(prompt)
   })
 
   it('asks for a check-out date (today by default) instead of deleting', async () => {

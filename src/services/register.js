@@ -250,24 +250,52 @@ export function readChangesParam(search) {
   try { const v = JSON.parse(raw); return Array.isArray(v) ? v : [v] } catch { return [{ op: 'invalid' }] }
 }
 
-export function guideText(base, roomNos = []) {
-  const ex = [{ op: 'update', match: { room_no: '101', name: 'Rahul Sinha' }, set: { rent_status: 'paid' } },
-    { op: 'add', set: { room_no: '102', name: 'New Guest', contact: '9876543210', rent: '5500', deposit: '5500', check_in: '2026-12-01' } }]
-  return `You create one-click links that edit my PG guest register.
-Link format: ${base}?changes=<URL-encoded JSON array>
-Build the JSON array, then encode it with encodeURIComponent (spaces become %20, never "+").
+// One prompt for ChatGPT / Claude: how to build ?changes= links, plus the wing's current guests (no phone numbers).
+// base is the register page address for this wing, e.g. https://site/admin/register?wing=P1
+export function aiPrompt({ base, wing = '', roomNos = [], guests = [], today = ymd() }) {
+  const sorted = sortGuests(guests)
+  const taken = new Set(sorted.filter((g) => g.name).map((g) => g.room_no))
+  const empty = roomNos.filter((n) => !taken.has(n))
+  const room = sorted.find((g) => g.name)?.room_no ?? roomNos[0] ?? '101'
+  const ex = [{ op: 'update', match: { room_no: room, name: 'Full Name' }, set: { rent_status: 'paid' } }]
+  const join = base.includes('?') ? '&' : '?'
+  const row = (g) => [g.room_no, g.name || '-', g.rent ?? '-', STATUS_TEXT[g.rent_status] ?? '-', g.deposit ?? '-',
+    STATUS_TEXT[g.deposit_status] ?? '-', g.check_in || '-', g.expected_checkout || '-'].join(' | ')
+  return `You help me update the guest register of my PG${wing ? ` (${wing})` : ''}. Today is ${today}.
+I tell you changes in plain words ("Rahul in ${room} paid rent", "new guest in a room", "Priya leaves on Friday").
+You reply with ONE clickable link that makes those changes. I open it, check the list of changes, and press Apply.
+
+LINK FORMAT
+${base}${join}changes=<JSON array, URL-encoded with encodeURIComponent: spaces become %20, never "+">
 Each array item is one of:
- {"op":"update","match":{"room_no":"101","name":"Full Name"},"set":{"rent_status":"paid"}}
- {"op":"add","set":{"room_no":"102","name":"Full Name","contact":"10 digits","rent":"5500","deposit":"5500","check_in":"YYYY-MM-DD"}}   (optional "after":{"room_no":"..","name":".."} places it after that guest)
- {"op":"checkout","match":{"room_no":"101","name":"Full Name"},"date":"YYYY-MM-DD","note":""}   (guest leaves; date defaults to today)
-Fields you may set: ${FIELDS.join(', ')}.
-rent_status and deposit_status must each be one of: ${STATUSES.join(' | ')}
-Dates are YYYY-MM-DD. contact must be exactly 10 digits.${roomNos.length ? `\nroom_no must be one of: ${roomNos.join(', ')}` : ''}
-"match" must identify exactly ONE guest: use room_no + name exactly as in the register (or contact). Never guess names or numbers; ask me if unsure.
-Keep each link to 40 changes or fewer.
-Reply with the link as a clickable markdown link, plus one plain line per change so I can double-check before clicking.
-Example link: ${base}?changes=${encodeURIComponent(JSON.stringify(ex))}`
+ {"op":"update","match":{"room_no":"..","name":"Full Name"},"set":{"rent_status":"paid"}}
+ {"op":"add","set":{"room_no":"..","name":"Full Name","contact":"10 digits","rent":"5500","deposit":"5500","rent_status":"pending","deposit_status":"paid","check_in":"YYYY-MM-DD","expected_checkout":"YYYY-MM-DD"}}   (optional "after":{"room_no":"..","name":".."} places it after that guest)
+ {"op":"checkout","match":{"room_no":"..","name":"Full Name"},"date":"YYYY-MM-DD","note":"reason"}   (the guest leaves; date defaults to today)
+
+RULES
+- Fields you may set: ${FIELDS.join(', ')}. Leave out fields I did not mention.
+- rent_status and deposit_status: ${STATUSES.join(' | ')}
+- Dates are YYYY-MM-DD; work out words like "tomorrow" or "Friday" from today's date. contact is exactly 10 digits. rent and deposit are plain numbers in rupees.
+- expected_checkout empty means a monthly stay with no end date.${roomNos.length ? `\n- room_no must be one of: ${roomNos.join(', ')}` : ''}
+- "match" must pick exactly ONE guest: use room_no and the name exactly as in the list below. If a name or room is unclear, ask me first; never guess names, numbers or amounts.
+- Moving a guest to another room is an update of room_no. A guest who leaves is a checkout, not a delete.
+- At most 40 changes per link.
+
+REPLY FORMAT
+The link as a clickable markdown link, then one short line per change so I can check it. Nothing else.
+Example link: ${base}${join}changes=${encodeURIComponent(JSON.stringify(ex))}
+
+CURRENT GUESTS (room | name | rent | rent status | deposit | deposit status | check-in | expected check-out)
+${sorted.filter((g) => g.name).map(row).join('\n') || '(none)'}
+${empty.length ? `\nEMPTY ROOMS: ${empty.join(', ')}\n` : ''}
+For now just reply "Ready" and wait for my first change.`
 }
+
+// Open the prompt in an AI chat. On Android these https links open the installed app; otherwise the website.
+export const aiChatLinks = (prompt) => ({
+  chatgpt: `https://chatgpt.com/?q=${encodeURIComponent(prompt)}`,
+  claude: `https://claude.ai/new?q=${encodeURIComponent(prompt)}`,
+})
 
 // ---------------------------------------------------------------- imports
 // Old stand-alone page backup ({ guests, history }) or a CSV (headers like the Excel export, or the old ones).

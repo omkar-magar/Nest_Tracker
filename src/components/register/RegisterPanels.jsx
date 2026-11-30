@@ -7,6 +7,7 @@ import { parseCSV } from '../../services/exporters'
 import { ymd } from '../../services/pg'
 import { formatDate, rupees } from '../../services/format'
 import ExtendStay from './ExtendStay'
+import { useBase } from '../manage/base'
 
 const statusOpts = r.STATUSES.map((s) => [s, r.STATUS_TEXT[s]])
 export const STATUS_TONE = { paid: 'green', pending: 'red', partially_paid: 'amber', not_updated: 'gray', not_applicable: 'gray' }
@@ -198,8 +199,12 @@ export function Tools({ pid, guests, roomNos, wings = [], onChanged }) {
   const [wing, setWing] = useState(wings[0] ?? '')
   const [withPast, setWithPast] = useState(true)
   const a = useAction()
-  const base = `${window.location.origin}/staff/manager/register`
-  const guide = r.guideText(base, roomNos)
+  // the link carries the wing so it never lands on another wing's register
+  const base = `${window.location.origin}${useBase()}/register?wing=${encodeURIComponent(pid)}`
+  const prompt = r.aiPrompt({ base, wing: `${pid}${wings.length ? ` · wing ${wings.join(', ')}` : ''}`, roomNos, guests })
+  const links = r.aiChatLinks(prompt)
+  // also copy, so it can be pasted if the app opens without the prompt
+  const copyQuietly = () => { navigator.clipboard?.writeText(prompt).catch(() => {}) }
   const copy = (text, msg) => a.run(() => navigator.clipboard.writeText(text), msg)
 
   const load = async (f, w = wing) => {
@@ -248,20 +253,23 @@ export function Tools({ pid, guests, roomNos, wings = [], onChanged }) {
       </section>
 
       <section>
-        <h3 className="text-lg font-bold">AI link guide</h3>
+        <h3 className="text-lg font-bold">Update with AI</h3>
         <p className="mt-1 text-sm text-slate-600">
-          Paste these instructions into any AI chat once. Then ask, for example, “mark Rahul in 101 as paid” and it replies with a link.
-          Opening the link here shows the changes and saves them only when you press Apply. A “checkout” in a link checks the guest out.
+          Opens a chat that already knows this wing's guests (no phone numbers) and how to make change links. Then say, for example,
+          “Rahul in A-101 paid rent” and it replies with a link. Opening the link here shows the changes and saves them only when you
+          press Apply. On a phone with the app installed, the app opens; otherwise the website. Start a new chat after big changes.
         </p>
-        <label className="mt-3 block text-sm"><span className="sr-only">AI instructions</span>
-          <textarea readOnly rows={10} className={`${inputCls} font-mono text-xs`} value={guide} />
-        </label>
-        <div className="mt-2 flex flex-wrap gap-2">
-          <Button onClick={() => copy(guide, 'AI instructions copied')}>Copy AI instructions</Button>
-          <Button variant="outline" onClick={() => copy(`Current guests (room | name | rent | rent status | deposit | deposit status | expected check-out):\n${
-            r.sortGuests(guests).map((g) => [g.room_no, g.name || '-', g.rent ?? '-', r.STATUS_TEXT[g.rent_status], g.deposit ?? '-', r.STATUS_TEXT[g.deposit_status], g.expected_checkout || '-'].join(' | ')).join('\n')}`,
-          'Guest list copied (no phone numbers)')}>Copy guest list (no phone numbers)</Button>
+        <div className="mt-3 flex flex-wrap gap-2">
+          <Button href={links.chatgpt} target="_blank" rel="noopener noreferrer" onClick={copyQuietly}>Open in ChatGPT</Button>
+          <Button href={links.claude} target="_blank" rel="noopener noreferrer" onClick={copyQuietly}>Open in Claude</Button>
+          <Button variant="outline" onClick={() => copy(prompt, 'Prompt copied')}>Copy prompt</Button>
         </div>
+        <details className="mt-3 text-sm">
+          <summary className="cursor-pointer text-slate-600">See the prompt</summary>
+          <label className="mt-2 block"><span className="sr-only">AI prompt</span>
+            <textarea readOnly rows={12} className={`${inputCls} font-mono text-xs`} value={prompt} />
+          </label>
+        </details>
       </section>
       <ActionMsg action={a} />
     </div>

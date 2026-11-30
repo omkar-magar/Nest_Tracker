@@ -33,7 +33,13 @@ export default function GuestRegister({ property }) {
     try { return localStorage.getItem('yolo.register.property') ?? '' } catch { return '' }
   })
 
-  if (property) return <Register key={property} pid={property} canEdit={canEdit} />
+  // an AI change link names its wing; that wins over the property picked in the header
+  // (read once: the register then drops ?changes from the address bar)
+  const [linkWing] = useState(() => {
+    const q = new URLSearchParams(location.search)
+    return q.has('changes') ? q.get('wing') : null
+  })
+  if (property && !(linkWing && linkWing !== property)) return <Register key={property} pid={property} canEdit={canEdit} />
   if (props.loading) return <TableSkeleton />
   if (props.error) return <ErrorBox error={props.error} onRetry={props.reload} />
   const list = props.data ?? []
