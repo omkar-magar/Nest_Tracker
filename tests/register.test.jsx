@@ -99,13 +99,16 @@ describe('change links', () => {
   })
   it('writes one prompt with the wing link, today, rooms and the guests without phone numbers', () => {
     const base = 'https://x.test/admin/register?wing=P1'
-    const t = aiPrompt({ base, wing: 'P1', roomNos, guests: GUESTS, today: '2026-11-30' })
+    const guests = [...GUESTS.slice(0, 3), { ...GUESTS[3], notes: 'Father +91 98220 12345, paid 3000 of 5500' }]
+    const t = aiPrompt({ base, wing: 'P1', roomNos, rooms: ROOMS, guests, today: '2026-11-30' })
     expect(t).toContain('https://x.test/admin/register?wing=P1&changes=')
     expect(t).toContain('Today is 2026-11-30')
-    expect(t).toContain('room_no must be one of: 101, 102, 103')
+    expect(t).toMatch(/101: PG, 3\n102: Rented, 1\n103: empty/)
     expect(t).toContain('101 | Rahul Sinha | 5500 | Paid')
-    expect(t).toContain('EMPTY ROOMS: 103')
-    expect(t).not.toContain('9876543210')
+    expect(t).toContain('102 | Neha Joshi | 12000 | Pending | 5500 | Not updated | - | - | Father [number], paid 3000 of 5500')
+    expect(t).toContain('Columns (field: meaning)')
+    expect(t).toContain('FROM A SHEET')
+    expect(t).not.toMatch(/9876543210|98220/)
     // the example link round-trips through the link reader
     const ex = t.match(/Example link: (\S+)/)[1]
     expect(buildPlan(readChangesParam(new URL(ex).search), GUESTS, roomNos).items[0].err).toBe('No guest found for {"room_no":"101","name":"Full Name"}')

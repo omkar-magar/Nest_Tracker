@@ -193,7 +193,7 @@ async function readFile(file) {
   return parseCSV(text)
 }
 
-export function Tools({ pid, guests, roomNos, wings = [], onChanged }) {
+export function Tools({ pid, guests, roomNos, rooms = [], wings = [], onChanged }) {
   const [preview, setPreview] = useState(null)
   const [file, setFile] = useState(null)
   const [wing, setWing] = useState(wings[0] ?? '')
@@ -201,7 +201,7 @@ export function Tools({ pid, guests, roomNos, wings = [], onChanged }) {
   const a = useAction()
   // the link carries the wing so it never lands on another wing's register
   const base = `${window.location.origin}${useBase()}/register?wing=${encodeURIComponent(pid)}`
-  const prompt = r.aiPrompt({ base, wing: `${pid}${wings.length ? ` · wing ${wings.join(', ')}` : ''}`, roomNos, guests })
+  const prompt = r.aiPrompt({ base, wing: `${pid}${wings.length ? ` · wing ${wings.join(', ')}` : ''}`, roomNos, rooms, guests })
   const links = r.aiChatLinks(prompt)
   // also copy, so it can be pasted if the app opens without the prompt
   const copyQuietly = () => { navigator.clipboard?.writeText(prompt).catch(() => {}) }
@@ -255,9 +255,10 @@ export function Tools({ pid, guests, roomNos, wings = [], onChanged }) {
       <section>
         <h3 className="text-lg font-bold">Update with AI</h3>
         <p className="mt-1 text-sm text-slate-600">
-          Opens a chat that already knows this wing's guests (no phone numbers) and how to make change links. Then say, for example,
-          “Rahul in A-101 paid rent” and it replies with a link. Opening the link here shows the changes and saves them only when you
-          press Apply. On a phone with the app installed, the app opens; otherwise the website. Start a new chat after big changes.
+          Opens a chat that already knows this wing's rooms and guests (no phone numbers), what each column means and how to make
+          change links. Then say, for example, “Rahul in A-101 paid rent”, or upload your own Excel sheet or a photo of a register,
+          and it replies with links. Opening a link here shows the changes and saves them only when you press Apply. On a phone
+          with the app installed, the app opens; otherwise the website. Start a new chat after big changes.
         </p>
         <div className="mt-3 flex flex-wrap gap-2">
           <Button href={links.chatgpt} target="_blank" rel="noopener noreferrer" onClick={copyQuietly}>Open in ChatGPT</Button>

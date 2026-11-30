@@ -250,45 +250,67 @@ export function readChangesParam(search) {
   try { const v = JSON.parse(raw); return Array.isArray(v) ? v : [v] } catch { return [{ op: 'invalid' }] }
 }
 
-// One prompt for ChatGPT / Claude: how to build ?changes= links, plus the wing's current guests (no phone numbers).
+// One prompt for ChatGPT / Claude: what the register holds, how to build ?changes= links (also from an uploaded
+// Excel sheet), and the wing's rooms and guests. Phone numbers are left out, also inside notes.
 // base is the register page address for this wing, e.g. https://site/admin/register?wing=P1
-export function aiPrompt({ base, wing = '', roomNos = [], guests = [], today = ymd() }) {
-  const sorted = sortGuests(guests)
-  const taken = new Set(sorted.filter((g) => g.name).map((g) => g.room_no))
-  const empty = roomNos.filter((n) => !taken.has(n))
-  const room = sorted.find((g) => g.name)?.room_no ?? roomNos[0] ?? '101'
+export function aiPrompt({ base, wing = '', roomNos = [], rooms = [], guests = [], today = ymd() }) {
+  const sorted = sortGuests(guests).filter(occupies)
+  const summary = roomSummary(sorted, rooms.length ? rooms : roomNos.map((room_no) => ({ room_no })))
+  const room = sorted[0]?.room_no ?? roomNos[0] ?? '101'
   const ex = [{ op: 'update', match: { room_no: room, name: 'Full Name' }, set: { rent_status: 'paid' } }]
   const join = base.includes('?') ? '&' : '?'
-  const row = (g) => [g.room_no, g.name || '-', g.rent ?? '-', STATUS_TEXT[g.rent_status] ?? '-', g.deposit ?? '-',
-    STATUS_TEXT[g.deposit_status] ?? '-', g.check_in || '-', g.expected_checkout || '-'].join(' | ')
-  return `You help me update the guest register of my PG${wing ? ` (${wing})` : ''}. Today is ${today}.
-I tell you changes in plain words ("Rahul in ${room} paid rent", "new guest in a room", "Priya leaves on Friday").
-You reply with ONE clickable link that makes those changes. I open it, check the list of changes, and press Apply.
+  const noPhones = (s) => String(s ?? '').replace(/\+?\d[\d -]{8,}\d/g, '[number]').replace(/\s+/g, ' ').trim()
+  const row = (g) => [g.room_no, g.name, g.rent ?? '-', STATUS_TEXT[g.rent_status] ?? '-', g.deposit ?? '-',
+    STATUS_TEXT[g.deposit_status] ?? '-', g.check_in || '-', g.expected_checkout || '-', noPhones(g.notes) || '-'].join(' | ')
+  const roomLine = (x) => `${x.room_no}: ${x.kind === 'empty' ? 'empty' : `${KIND_TEXT[x.kind]}, ${x.people}`}`
+  return `You help me keep the guest register of my PG (paying-guest hostel)${wing ? `, ${wing}` : ''}. Today is ${today}.
+I tell you changes in plain words or give you an Excel / CSV / photo of a register, and you reply with links that make those changes in my web app.
+Nothing is saved when a link opens: the app lists every change, marks wrong ones (unknown room, no or several matching guests, bad value) and skips them, and saves only when I press Apply. Every change is also kept in a history I can undo. So act on clear requests without asking for confirmation; ask only when you would have to guess a name, room or amount.
+
+THE REGISTER
+One row per guest who is staying now. Rooms belong to wings and are named wing-number ("A-101"); the first digit of the number is the floor. A room with 2+ guests is a PG (shared) room; one guest alone is usually renting the whole room or flat. Guests who left are in "Past guests" and are not in the list below.
+Columns (field: meaning):
+- room_no: room, exactly as in ROOMS below
+- name: guest's full name
+- contact: mobile, exactly 10 digits (drop +91 / 0 / spaces)
+- rent: monthly rent in rupees for this guest (for a short stay, the total charged); plain number
+- deposit: security deposit in rupees; plain number
+- rent_status, deposit_status: paid | pending (not paid) | partially_paid | not_updated (unknown) | not_applicable (none due)
+- check_in: date the guest moved in
+- expected_checkout: planned leaving date; empty = monthly stay with no end date. It does not check the guest out; a checkout does.
+- notes: free text for anything else (part payments like "paid 3000 of 5500", company, other phone, ID given, etc.)
+All dates are YYYY-MM-DD.
 
 LINK FORMAT
 ${base}${join}changes=<JSON array, URL-encoded with encodeURIComponent: spaces become %20, never "+">
-Each array item is one of:
- {"op":"update","match":{"room_no":"..","name":"Full Name"},"set":{"rent_status":"paid"}}
- {"op":"add","set":{"room_no":"..","name":"Full Name","contact":"10 digits","rent":"5500","deposit":"5500","rent_status":"pending","deposit_status":"paid","check_in":"YYYY-MM-DD","expected_checkout":"YYYY-MM-DD"}}   (optional "after":{"room_no":"..","name":".."} places it after that guest)
- {"op":"checkout","match":{"room_no":"..","name":"Full Name"},"date":"YYYY-MM-DD","note":"reason"}   (the guest leaves; date defaults to today)
+Array items:
+ {"op":"update","match":{"room_no":"..","name":".."},"set":{ only the fields that change }}
+ {"op":"add","set":{"room_no":"..","name":"..", any other fields }}   (optional "after":{"room_no":"..","name":".."} = place after that guest)
+ {"op":"checkout","match":{"room_no":"..","name":".."},"date":"YYYY-MM-DD","note":"reason"}   (guest leaves; date defaults to today)
+- "match" uses room_no + name as written in GUESTS below (or "contact"); it must fit exactly one guest. A part of the name is fine if it is unique in that room.
+- Moving rooms = update room_no. Leaving = checkout (never delete). Words like "tomorrow" or "Friday" are worked out from today.
+- At most 25 changes and about 6000 characters per link; for more, give numbered links (Link 1 of 3, ...), each one complete on its own.
 
-RULES
-- Fields you may set: ${FIELDS.join(', ')}. Leave out fields I did not mention.
-- rent_status and deposit_status: ${STATUSES.join(' | ')}
-- Dates are YYYY-MM-DD; work out words like "tomorrow" or "Friday" from today's date. contact is exactly 10 digits. rent and deposit are plain numbers in rupees.
-- expected_checkout empty means a monthly stay with no end date.${roomNos.length ? `\n- room_no must be one of: ${roomNos.join(', ')}` : ''}
-- "match" must pick exactly ONE guest: use room_no and the name exactly as in the list below. If a name or room is unclear, ask me first; never guess names, numbers or amounts.
-- Moving a guest to another room is an update of room_no. A guest who leaves is a checkout, not a delete.
-- At most 40 changes per link.
+FROM A SHEET
+- Map its columns to the fields above by meaning, whatever they are called. If the sheet is my own export the columns are: Sr, Room, Type, Guest, Contact, Rent (₹), Rent status, Deposit (₹), Deposit status, Check-in, Expected check-out, Notes (Sr and Type are not stored).
+- Clean values: "5.5k" / "Rs 5,500" -> 5500; dates in Indian order (DD/MM/YYYY) unless clearly not; words like Done / Received / Yes -> paid, No / Due -> pending, Half / Part -> partially_paid; blank -> leave the field out.
+- Room numbers without a wing: add the wing letter if this wing has only one letter in ROOMS; otherwise ask once.
+- A guest already in GUESTS (same room and name, or same contact) is an update of only the fields that differ, never a second add. Skip rows with no name.
+- Do not check out guests just because they are missing from the sheet; list them and ask.
+- Anything that fits no field goes into notes. A value you cannot read: leave it out and mention it.
+- Before the links, give a short summary: how many adds, updates and skipped rows (with the reason), and any question. If the mapping of a column is unclear, ask once for the whole column, not per row.
 
 REPLY FORMAT
-The link as a clickable markdown link, then one short line per change so I can check it. Nothing else.
+The link(s) as clickable markdown links, each followed by one short line per change so I can check them.
 Example link: ${base}${join}changes=${encodeURIComponent(JSON.stringify(ex))}
 
-CURRENT GUESTS (room | name | rent | rent status | deposit | deposit status | check-in | expected check-out)
-${sorted.filter((g) => g.name).map(row).join('\n') || '(none)'}
-${empty.length ? `\nEMPTY ROOMS: ${empty.join(', ')}\n` : ''}
-For now just reply "Ready" and wait for my first change.`
+ROOMS (room: type, people)
+${summary.rooms.map(roomLine).join('\n') || '(none)'}
+
+GUESTS (room | name | rent | rent status | deposit | deposit status | check-in | expected check-out | notes)
+${sorted.map(row).join('\n') || '(none)'}
+
+For now just reply "Ready" and wait for my first request.`
 }
 
 // Open the prompt in an AI chat. On Android these https links open the installed app; otherwise the website.

@@ -98,7 +98,7 @@ function Register({ pid, canEdit }) {
       {tab === 'current' && <Current pid={pid} list={list} setList={setList} rooms={rooms.data} roomNos={roomNos} canEdit={canEdit} reload={reload} />}
       {tab === 'past' && <PastGuests pid={pid} canEdit={canEdit} onChanged={reload} />}
       {tab === 'history' && <History pid={pid} onChanged={reload} />}
-      {tab === 'tools' && <Tools pid={pid} guests={list} roomNos={roomNos} wings={[...new Set((rooms.data ?? []).map((x) => x.wing).filter(Boolean))].sort()} onChanged={() => { reload(); setTab('current') }} />}
+      {tab === 'tools' && <Tools pid={pid} guests={list} roomNos={roomNos} rooms={rooms.data ?? []} wings={[...new Set((rooms.data ?? []).map((x) => x.wing).filter(Boolean))].sort()} onChanged={() => { reload(); setTab('current') }} />}
       {plan && <ChangesModal pid={pid} plan={plan} onClose={() => setPlan(null)}
         onDone={(n) => { setPlan(null); setNotice(`${n} change${n === 1 ? '' : 's'} applied from link.`); reload() }} />}
     </div>
