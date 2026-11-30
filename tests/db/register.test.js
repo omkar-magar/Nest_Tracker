@@ -108,3 +108,49 @@ describe('guest register', () => {
     expect(await live(caretaker)).toEqual([])
   })
 })
+
+describe('guest register amounts and space (20261201000001)', () => {
+  const row = (name) => as(db, manager, ({ one }) => one(
+    'select id, rent_status, deposit_status, rent_paid, deposit_paid, room_type, space from public.register_guests where name = $1', [name]))
+  const set = (id, sql) => as(db, manager, ({ q }) => q(`update public.register_guests set ${sql} where id = $1`, [id]))
+
+  it('works the statuses out from the amounts paid', async () => {
+    await apply(manager, [
+      { op: 'add', set: { room_no: '301', name: 'Advance Only', rent: 6000, rent_paid: 1000, deposit: 6000, deposit_paid: 0 } },
+      { op: 'add', set: { room_no: '301', name: 'All Paid', rent: 6000, rent_paid: 6000, deposit: 6000, deposit_paid: 6000, rent_status: 'pending' } },
+      { op: 'add', set: { room_no: '302', name: 'Old Style', rent: 6000, rent_status: 'paid' } },
+    ])
+    expect(await row('Advance Only')).toMatchObject({ rent_status: 'partially_paid', deposit_status: 'pending' })
+    expect(await row('All Paid')).toMatchObject({ rent_status: 'paid', deposit_status: 'paid' })
+    // no amount: the status stays as it was set
+    expect(await row('Old Style')).toMatchObject({ rent_status: 'paid', rent_paid: null })
+    const a = await row('Advance Only')
+    await apply(manager, [{ op: 'update', id: a.id, set: { rent_paid: 6000 } }])
+    expect(await row('Advance Only')).toMatchObject({ rent_status: 'paid' })
+    await set(a.id, 'rent = 7000')
+    expect(await row('Advance Only')).toMatchObject({ rent_status: 'partially_paid', rent_paid: 6000 })
+  })
+
+  it('moves the amount when a status is picked by hand', async () => {
+    const a = await row('Advance Only')
+    await set(a.id, "rent_status = 'paid', deposit_status = 'pending'")
+    expect(await row('Advance Only')).toMatchObject({ rent_status: 'paid', rent_paid: 7000, deposit_paid: 0 })
+    await set(a.id, "rent_status = 'not_updated'")
+    expect(await row('Advance Only')).toMatchObject({ rent_status: 'not_updated', rent_paid: null })
+  })
+
+  it('sets the room type from the space, and undo brings amounts back', async () => {
+    await apply(manager, [
+      { op: 'add', set: { room_no: '303', name: 'Hall Bed', space: 'hall' } },
+      { op: 'add', set: { room_no: '304', name: 'Whole Flat', space: 'unfurnished_flat', rent: 17500, rent_paid: 5000 } },
+    ])
+    expect(await row('Hall Bed')).toMatchObject({ room_type: 'pg', space: 'hall' })
+    expect(await row('Whole Flat')).toMatchObject({ room_type: 'rented', rent_status: 'partially_paid' })
+    await expect(apply(manager, [{ op: 'add', set: { room_no: '305', name: 'Bad', space: 'garage' } }])).rejects.toThrow(/space/)
+    const w = await row('Whole Flat')
+    await apply(manager, [{ op: 'update', id: w.id, set: { rent_paid: 17500 } }])
+    const h = await as(db, manager, ({ one }) => one("select id from public.register_history where guest_id = $1 and op = 'UPDATE' order by id desc limit 1", [w.id]))
+    await as(db, manager, ({ q }) => q('select public.register_restore($1)', [h.id]))
+    expect(await row('Whole Flat')).toMatchObject({ rent_paid: 5000, rent_status: 'partially_paid' })
+  })
+})

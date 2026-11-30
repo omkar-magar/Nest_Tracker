@@ -13,15 +13,19 @@ const statusOpts = r.STATUSES.map((s) => [s, r.STATUS_TEXT[s]])
 export const STATUS_TONE = { paid: 'green', pending: 'red', partially_paid: 'amber', not_updated: 'gray', not_applicable: 'gray' }
 export const StatusPill = ({ value }) => <Badge tone={STATUS_TONE[value] ?? 'gray'}>{r.STATUS_TEXT[value] ?? 'Not updated'}</Badge>
 
+export const spaceOpts = [['', 'Not set'], ...r.SPACES.map((x) => [x, r.SPACE_TEXT[x]])]
 export function guestFields(roomNos) {
   return [
     roomNos.length ? { key: 'room_no', label: 'Room', type: 'select', required: true, options: roomNos.map((n) => [n, n]) }
       : { key: 'room_no', label: 'Room', required: true },
     { key: 'name', label: 'Guest name' },
     { key: 'contact', label: 'Contact (10 digits)', type: 'tel' },
+    { key: 'space', label: 'Space', type: 'select', options: spaceOpts, help: 'Hall or bedroom = PG bed; whole flat = rented' },
     { key: 'rent', label: 'Rent (₹)', type: 'number', min: 0 },
+    { key: 'rent_paid', label: 'Rent paid (₹)', type: 'number', min: 0, help: 'Advance or token counts. Fills the status for you' },
     { key: 'rent_status', label: 'Rent status', type: 'select', required: true, options: statusOpts },
     { key: 'deposit', label: 'Deposit (₹)', type: 'number', min: 0 },
+    { key: 'deposit_paid', label: 'Deposit paid (₹)', type: 'number', min: 0 },
     { key: 'deposit_status', label: 'Deposit status', type: 'select', required: true, options: statusOpts },
     { key: 'check_in', label: 'Check-in date', type: 'date' },
     { key: 'expected_checkout', label: 'Expected check-out', type: 'date', help: 'Leave empty for a monthly stay with no end date' },

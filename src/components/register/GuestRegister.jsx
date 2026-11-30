@@ -9,7 +9,7 @@ import { download, exportExcel, exportPDF } from '../../services/exporters'
 import { ymd } from '../../services/pg'
 import { formatDate, rupees } from '../../services/format'
 import ExtendStay from './ExtendStay'
-import { AddGuestModal, ChangesModal, CheckoutModal, History, PastGuests, StatusPill, Tools } from './RegisterPanels'
+import { AddGuestModal, ChangesModal, CheckoutModal, History, PastGuests, StatusPill, Tools, spaceOpts } from './RegisterPanels'
 import NewRegistrations from './NewRegistrations'
 
 // The guest register for one property: who is in which room, rent and deposit, check-in / check-out dates.
@@ -108,9 +108,12 @@ function Register({ pid, canEdit }) {
 const EXPORT_COLS = (kindOf) => [
   { key: 'sr', label: 'Sr' }, { key: 'room_no', label: 'Room' },
   { key: 'kind', label: 'Type', value: (g) => r.KIND_TEXT[kindOf[g.room_no]] },
+  { key: 'space', label: 'Space', value: (g) => r.SPACE_TEXT[g.space] ?? '' },
   { key: 'name', label: 'Guest' }, { key: 'contact', label: 'Contact' },
-  { key: 'rent', label: 'Rent (₹)' }, { key: 'rent_status', label: 'Rent status', value: (g) => r.STATUS_TEXT[g.rent_status] },
-  { key: 'deposit', label: 'Deposit (₹)' }, { key: 'deposit_status', label: 'Deposit status', value: (g) => r.STATUS_TEXT[g.deposit_status] },
+  { key: 'rent', label: 'Rent (₹)' }, { key: 'rent_paid', label: 'Rent paid (₹)' },
+  { key: 'rent_status', label: 'Rent status', value: (g) => r.STATUS_TEXT[g.rent_status] },
+  { key: 'deposit', label: 'Deposit (₹)' }, { key: 'deposit_paid', label: 'Deposit paid (₹)' },
+  { key: 'deposit_status', label: 'Deposit status', value: (g) => r.STATUS_TEXT[g.deposit_status] },
   { key: 'check_in', label: 'Check-in', value: (g) => (g.check_in ? formatDate(g.check_in) : '') },
   { key: 'expected_checkout', label: 'Expected check-out', value: (g) => (g.expected_checkout ? formatDate(g.expected_checkout) : '') },
   { key: 'notes', label: 'Notes' },
@@ -160,7 +163,7 @@ function Current({ pid, list, setList, rooms, roomNos, canEdit, reload }) {
   return (
     <div>
       <div className="grid grid-cols-3 gap-2 sm:gap-3 lg:grid-cols-5" aria-live="polite">
-        <Stat label="Guests staying" value={sum.people} hint={sum.rentPending ? `${sum.rentPending} with rent pending` : undefined} />
+        <Stat label="Guests staying" value={sum.people} hint={sum.rentPending ? `${sum.rentPending} with rent pending${sum.rentDue ? ` · ${rupees(sum.rentDue)} due` : ''}` : undefined} />
         <Stat label="Rooms occupied" value={`${sum.occupiedRooms}/${sum.totalRooms}`} />
         <Stat label="PG rooms" value={sum.pgRooms} hint={`${people(sum.pgPeople)} sharing`} />
         <Stat label="Rented rooms" value={sum.rentedRooms} hint="1 person each" />
@@ -270,10 +273,13 @@ function GuestItem({ g, edit, canEdit, roomNos, onSaved, onCheckout }) {
           <EditCell g={g} k="name" label="Guest name" span onSaved={onSaved} />
           <EditCell g={g} k="contact" label="Contact" type="tel" onSaved={onSaved} />
           <EditCell g={g} k="room_no" label="Room" options={roomNos.length ? roomNos.map((n) => [n, n]) : null} onSaved={onSaved} />
+          <EditCell g={g} k="space" label="Space" options={spaceOpts} onSaved={onSaved} />
           <EditCell g={g} k="rent" label="Rent (₹)" type="number" onSaved={onSaved} />
-          <EditCell g={g} k="rent_status" label="Rent status" options={r.STATUSES.map((s) => [s, r.STATUS_TEXT[s]])} onSaved={onSaved} />
+          <EditCell g={g} k="rent_paid" label="Rent paid (₹)" type="number" onSaved={onSaved} />
+          <EditCell g={g} k="rent_status" label="Rent status" options={STATUS_OPTS} onSaved={onSaved} />
           <EditCell g={g} k="deposit" label="Deposit (₹)" type="number" onSaved={onSaved} />
-          <EditCell g={g} k="deposit_status" label="Deposit status" options={r.STATUSES.map((s) => [s, r.STATUS_TEXT[s]])} onSaved={onSaved} />
+          <EditCell g={g} k="deposit_paid" label="Deposit paid (₹)" type="number" onSaved={onSaved} />
+          <EditCell g={g} k="deposit_status" label="Deposit status" options={STATUS_OPTS} onSaved={onSaved} />
           <EditCell g={g} k="check_in" label="Check-in" type="date" onSaved={onSaved} />
           <EditCell g={g} k="expected_checkout" label="Expected check-out" type="date" onSaved={onSaved} />
           <EditCell g={g} k="notes" label="Notes" span onSaved={onSaved} />
@@ -292,8 +298,9 @@ function GuestItem({ g, edit, canEdit, roomNos, onSaved, onCheckout }) {
         {soon && <Badge tone="amber">Leaving soon</Badge>}
       </div>
       <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1">
-        <div><dt className="text-xs text-slate-500">Rent</dt><dd>{g.rent === null ? '—' : rupees(g.rent)} <StatusPill value={g.rent_status} /></dd></div>
-        <div><dt className="text-xs text-slate-500">Deposit</dt><dd>{g.deposit === null ? '—' : rupees(g.deposit)} <StatusPill value={g.deposit_status} /></dd></div>
+        <div><dt className="text-xs text-slate-500">Rent</dt><dd>{money(g.rent)}{paidText(g.rent, g.rent_paid)} <StatusPill value={g.rent_status} /></dd></div>
+        <div><dt className="text-xs text-slate-500">Deposit</dt><dd>{money(g.deposit)}{paidText(g.deposit, g.deposit_paid)} <StatusPill value={g.deposit_status} /></dd></div>
+        {g.space && <div><dt className="text-xs text-slate-500">Space</dt><dd>{r.SPACE_TEXT[g.space]}</dd></div>}
         <div><dt className="text-xs text-slate-500">Check-in</dt><dd>{g.check_in ? formatDate(g.check_in) : '—'}</dd></div>
         <div><dt className="text-xs text-slate-500">Expected check-out</dt><dd>{g.expected_checkout ? formatDate(g.expected_checkout) : '—'}</dd></div>
       </dl>
@@ -314,6 +321,8 @@ const STICKY = 'sticky right-0 whitespace-nowrap shadow-[-6px_0_6px_-6px_rgba(0,
 const shortKind = (room) => (room.kind === 'pg' ? `PG · ${room.people}` : room.kind === 'rented' ? 'Rented' : 'Empty')
 const money = (v) => (v === null || v === undefined ? '—' : rupees(v))
 const STATUS_OPTS = r.STATUSES.map((s) => [s, r.STATUS_TEXT[s]])
+// " (paid ₹1,000)" when only part of it is in
+const paidText = (amount, paid) => (paid != null && amount != null && paid < amount ? ` (paid ${rupees(paid)})` : '')
 
 function GuestTable({ rooms, onDetails }) {
   let sr = 0
@@ -349,10 +358,14 @@ function GuestTable({ rooms, onDetails }) {
                           className="text-left underline decoration-navy/30 underline-offset-4 hover:decoration-navy focus-visible:outline-2 focus-visible:outline-navy sm:no-underline">
                           {g.name || <span className="italic text-slate-500">Unnamed entry</span>}
                         </button>
+                        {g.space && <span className="block text-xs font-normal text-slate-600">{r.SPACE_TEXT[g.space]}</span>}
                         {r.leavingSoon(g) && <span className="mt-1 block"><Badge tone="amber">Leaving soon</Badge></span>}
                       </td>
                       <td className={`${td} ${wide} whitespace-nowrap`}>{g.contact ? <a href={`tel:${g.contact}`} className="underline focus-visible:outline-2 focus-visible:outline-navy">{g.contact}</a> : '—'}</td>
-                      <td className={`${td} whitespace-nowrap`}><StatusPill value={g.rent_status} /></td>
+                      <td className={`${td} whitespace-nowrap`}>
+                        <StatusPill value={g.rent_status} />
+                        {g.rent_status === 'partially_paid' && g.rent_paid != null && <span className="block text-xs text-slate-600">{rupees(g.rent_paid)} of {money(g.rent)}</span>}
+                      </td>
                       <td className={`${td} ${wide} whitespace-nowrap`}>{g.check_in ? formatDate(g.check_in) : '—'}</td>
                       <td className={`${td} ${wide} whitespace-nowrap`}>{g.expected_checkout ? formatDate(g.expected_checkout) : '—'}</td>
                       <td className={`${td} ${STICKY} ${wide} bg-white`}>
@@ -394,9 +407,12 @@ function GuestDetails({ g, room, canEdit, roomNos, onSaved, onCheckout, onClose 
                 {room?.people > 1 && <p className="mt-1 text-xs text-slate-600">Rooms with 2 or more guests are always PG. Change the room no to change this.</p>}
               </div>
             )}
+            <EditCell g={g} k="space" label="Space (part of the flat)" options={spaceOpts} onSaved={onSaved} />
             <EditCell g={g} k="rent" label="Rent (₹)" type="number" onSaved={onSaved} />
+            <EditCell g={g} k="rent_paid" label="Rent paid (₹)" type="number" onSaved={onSaved} />
             <EditCell g={g} k="rent_status" label="Rent status" options={STATUS_OPTS} onSaved={onSaved} />
             <EditCell g={g} k="deposit" label="Deposit (₹)" type="number" onSaved={onSaved} />
+            <EditCell g={g} k="deposit_paid" label="Deposit paid (₹)" type="number" onSaved={onSaved} />
             <EditCell g={g} k="deposit_status" label="Deposit status" options={STATUS_OPTS} onSaved={onSaved} />
             <EditCell g={g} k="check_in" label="Check-in" type="date" onSaved={onSaved} />
             <EditCell g={g} k="expected_checkout" label="Expected check-out" type="date" onSaved={onSaved} />
@@ -405,7 +421,7 @@ function GuestDetails({ g, room, canEdit, roomNos, onSaved, onCheckout, onClose 
             <FirstBill g={g} />
           </div>
           <div className="mt-5 flex flex-wrap items-center justify-between gap-2">
-            <p className="text-xs text-slate-600">Changes save as you leave each field.</p>
+            <p className="text-xs text-slate-600">Changes save as you leave each field. Statuses follow the amounts paid.</p>
             <div className="flex flex-wrap gap-2">
               {r.occupies(g) && <Button variant="outline" onClick={() => setExtending(true)}>Extend stay</Button>}
               <Button variant="danger" onClick={() => onCheckout(g)}>{r.occupies(g) ? 'Check out' : 'Remove'}</Button>
@@ -418,8 +434,9 @@ function GuestDetails({ g, room, canEdit, roomNos, onSaved, onCheckout, onClose 
           <div><dt className="text-xs text-slate-500">Room</dt><dd>{g.room_no}</dd></div>
           <div><dt className="text-xs text-slate-500">Room type</dt><dd>{typeText}</dd></div>
           <div><dt className="text-xs text-slate-500">Contact</dt><dd>{g.contact ? <a href={`tel:${g.contact}`} className="underline focus-visible:outline-2 focus-visible:outline-navy">{g.contact}</a> : '—'}</dd></div>
-          <div><dt className="text-xs text-slate-500">Rent</dt><dd>{money(g.rent)} <StatusPill value={g.rent_status} /></dd></div>
-          <div><dt className="text-xs text-slate-500">Deposit</dt><dd>{money(g.deposit)} <StatusPill value={g.deposit_status} /></dd></div>
+          <div><dt className="text-xs text-slate-500">Space</dt><dd>{r.SPACE_TEXT[g.space] ?? '—'}</dd></div>
+          <div><dt className="text-xs text-slate-500">Rent</dt><dd>{money(g.rent)}{paidText(g.rent, g.rent_paid)} <StatusPill value={g.rent_status} /></dd></div>
+          <div><dt className="text-xs text-slate-500">Deposit</dt><dd>{money(g.deposit)}{paidText(g.deposit, g.deposit_paid)} <StatusPill value={g.deposit_status} /></dd></div>
           <div><dt className="text-xs text-slate-500">Check-in</dt><dd>{date(g.check_in)}</dd></div>
           <div><dt className="text-xs text-slate-500">Expected check-out</dt><dd>{date(g.expected_checkout)}</dd></div>
           <div><dt className="text-xs text-slate-500">Rent due date</dt><dd>{date(g.due_date)}</dd></div>
@@ -443,8 +460,8 @@ function EditCell({ g, k, label, type = 'text', options, span, bare, onSaved }) 
     if (k === 'contact' && val && !/^\d{10}$/.test(val)) { setState('Contact must be exactly 10 digits. Not saved.'); return }
     setState('Saving…')
     try {
-      await r.saveGuestField(g.id, k, val)
-      onSaved({ id: g.id, ...r.clean({ [k]: val }) })
+      const fresh = await r.saveGuestField(g.id, k, val)
+      onSaved({ id: g.id, ...r.clean({ [k]: val }), ...(fresh?.id === g.id ? fresh : {}) })
       setState('Saved')
     } catch (e) { setState(e.message || 'Save failed') }
   }

@@ -7,8 +7,22 @@ import { ymd } from './pg'
 
 export const STATUSES = ['paid', 'pending', 'partially_paid', 'not_updated', 'not_applicable']
 export const STATUS_TEXT = { paid: 'Paid', pending: 'Pending', partially_paid: 'Partially paid', not_updated: 'Not updated', not_applicable: 'Not applicable' }
-export const FIELDS = ['room_no', 'name', 'contact', 'rent', 'deposit', 'rent_status', 'deposit_status', 'check_in', 'expected_checkout', 'notes']
-const LIVE_COLS = 'id, property_id, room_no, sort_order, name, contact, rent, deposit, rent_status, deposit_status, check_in, expected_checkout, notes, room_type, updated_at, due_date, customer_id, stay_type, first_bill, first_bill_days, carry_forward'
+export const FIELDS = ['room_no', 'name', 'contact', 'rent', 'deposit', 'rent_status', 'deposit_status', 'check_in', 'expected_checkout', 'notes', 'rent_paid', 'deposit_paid', 'space']
+// which part of the flat a guest has; hall / bedroom make them a PG bed, a whole flat makes it rented (set in the database)
+export const SPACES = ['hall', 'bedroom', 'flat', 'unfurnished_flat']
+export const SPACE_TEXT = { hall: 'Hall', bedroom: 'Bedroom', flat: 'Whole flat', unfurnished_flat: 'Unfurnished flat' }
+// "Hall", "2 Sharing Hall", "Full Flat (4 PG)", "1 BHK", "Unfurnished Flat" -> space key, else null
+export function toSpace(v) {
+  const s = String(v ?? '').trim().toLowerCase().replace(/[\s-]+/g, '_')
+  if (!s) return null
+  if (SPACES.includes(s)) return s
+  if (s.includes('unfurnished')) return 'unfurnished_flat'
+  if (s.includes('hall')) return 'hall'
+  if (s.includes('bed')) return 'bedroom'
+  if (s.includes('flat') || s.includes('bhk')) return 'flat'
+  return null
+}
+const LIVE_COLS = 'id, property_id, room_no, sort_order, name, contact, rent, deposit, rent_status, deposit_status, check_in, expected_checkout, notes, room_type, rent_paid, deposit_paid, space, updated_at, due_date, customer_id, stay_type, first_bill, first_bill_days, carry_forward'
 
 // ---------------------------------------------------------------- data
 export async function loadRegisterProperties() {
@@ -36,7 +50,11 @@ export function loadRegisterHistory(pid, day) {
 }
 export const applyChanges = (pid, ops, isImport = false) => rpc('register_apply', { p_property: pid, p_ops: ops, p_import: isImport })
 export const addGuest = (pid, set, after) => applyChanges(pid, [{ op: 'add', set: clean(set), ...(after ? { after } : {}) }])
-export const saveGuestField = (id, key, value) => updateRow('register_guests', id, clean({ [key]: value }))
+// returns the saved row: the database works out statuses from amounts (and the reverse) and room type from space
+export const saveGuestField = async (id, key, value) => {
+  await updateRow('register_guests', id, clean({ [key]: value }))
+  return (await rows('register_guests', LIVE_COLS, (q) => q.eq('id', id)))?.[0]
+}
 export const checkoutGuest = (id, date, note) => rpc('register_checkout', { p_id: id, p_date: date, p_note: note || '' })
 export const returnGuest = (id) => rpc('register_return', { p_id: id })
 export const removeEntry = (id) => deleteRow('register_guests', id)
@@ -82,7 +100,7 @@ export const departures = (bookings = [], leaving = []) => [
 ].sort((a, b) => String(a.date).localeCompare(String(b.date)))
 
 // ---------------------------------------------------------------- values
-const NUMS = ['rent', 'deposit']
+const NUMS = ['rent', 'deposit', 'rent_paid', 'deposit_paid']
 const DATES = ['check_in', 'expected_checkout', 'checked_out_on', 'due_date']
 export const money = (v) => {
   const s = String(v ?? '').replace(/[₹,\s]|rs\.?/gi, '')
@@ -111,6 +129,7 @@ export function clean(set) {
     if (NUMS.includes(k)) out[k] = money(raw)
     else if (DATES.includes(k)) out[k] = raw ? toDate(raw) : null
     else if (k.endsWith('_status')) out[k] = toStatus(raw) ?? 'not_updated'
+    else if (k === 'space') out[k] = toSpace(raw)
     else out[k] = String(raw ?? '').trim()
   }
   return out
@@ -145,7 +164,16 @@ export function roomSummary(guests, rooms = []) {
     rent: guests.reduce((s, g) => s + (Number(g.rent) || 0), 0),
     deposit: guests.reduce((s, g) => s + (Number(g.deposit) || 0), 0),
     rentPending: guests.filter((g) => occupies(g) && ['pending', 'partially_paid'].includes(g.rent_status)).length,
+    rentDue: guests.filter(occupies).reduce((s, g) => s + amountDue(g.rent, g.rent_paid, g.rent_status), 0),
+    depositDue: guests.filter(occupies).reduce((s, g) => s + amountDue(g.deposit, g.deposit_paid, g.deposit_status), 0),
   }
+}
+
+// rupees still owed: amount minus paid; without an amount paid only a "pending" status counts (part payments are unknown)
+export const amountDue = (amount, paid, status) => {
+  if (amount === null || amount === undefined) return 0
+  if (paid !== null && paid !== undefined) return Math.max(amount - paid, 0)
+  return status === 'pending' ? amount : 0
 }
 
 export const sortGuests = (list) => [...list].sort((a, b) => byRoomNo(a.room_no, b.room_no) || a.sort_order - b.sort_order || a.id - b.id)
@@ -169,6 +197,7 @@ const linkFields = (s = {}, roomNos) => {
     const v = String(src[k]).trim()
     if (k === 'room_no' && roomNos.length && !roomNos.includes(v)) throw new Error(`Unknown room "${v}"`)
     if (k.endsWith('_status') && !toStatus(v)) throw new Error(`Invalid ${k.replace('_', ' ')} "${v}"`)
+    if (k === 'space' && v && !toSpace(v)) throw new Error(`Invalid space "${v}"`)
     if (k === 'contact' && v && !/^\d{10}$/.test(v)) throw new Error('Contact must be 10 digits')
     if (NUMS.includes(k) && v && money(v) === null) throw new Error(`${k} must be a number`)
     if (DATES.includes(k) && v && !toDate(v)) throw new Error(`${k.replace('_', ' ')} must be a date`)
@@ -192,7 +221,7 @@ export function findGuest(list, m) {
 }
 
 const describe = (f) => Object.entries(f).filter(([k, v]) => k !== 'room_no' && v !== null && v !== '')
-  .map(([k, v]) => `${k.replace(/_/g, ' ')} ${k.endsWith('_status') ? STATUS_TEXT[v] : v}`).join(' · ')
+  .map(([k, v]) => `${k.replace(/_/g, ' ')} ${k.endsWith('_status') ? STATUS_TEXT[v] : k === 'space' ? SPACE_TEXT[v] : v}`).join(' · ')
 
 // -> { items: [{ ok, tag, text, err }], ops } ; ops go to applyChanges
 export function buildPlan(changes, guests, roomNos = [], today = ymd()) {
@@ -260,8 +289,8 @@ export function aiPrompt({ base, wing = '', roomNos = [], rooms = [], guests = [
   const ex = [{ op: 'update', match: { room_no: room, name: 'Full Name' }, set: { rent_status: 'paid' } }]
   const join = base.includes('?') ? '&' : '?'
   const noPhones = (s) => String(s ?? '').replace(/\+?\d[\d -]{8,}\d/g, '[number]').replace(/\s+/g, ' ').trim()
-  const row = (g) => [g.room_no, g.name, g.rent ?? '-', STATUS_TEXT[g.rent_status] ?? '-', g.deposit ?? '-',
-    STATUS_TEXT[g.deposit_status] ?? '-', g.check_in || '-', g.expected_checkout || '-', noPhones(g.notes) || '-'].join(' | ')
+  const row = (g) => [g.room_no, g.name, SPACE_TEXT[g.space] ?? '-', g.rent ?? '-', g.rent_paid ?? '-', STATUS_TEXT[g.rent_status] ?? '-',
+    g.deposit ?? '-', g.deposit_paid ?? '-', STATUS_TEXT[g.deposit_status] ?? '-', g.check_in || '-', g.expected_checkout || '-', noPhones(g.notes) || '-'].join(' | ')
   const roomLine = (x) => `${x.room_no}: ${x.kind === 'empty' ? 'empty' : `${KIND_TEXT[x.kind]}, ${x.people}`}`
   return `You help me keep the guest register of my PG (paying-guest hostel)${wing ? `, ${wing}` : ''}. Today is ${today}.
 I tell you changes in plain words or give you an Excel / CSV / photo of a register, and you reply with links that make those changes in my web app.
@@ -275,7 +304,9 @@ Columns (field: meaning):
 - contact: mobile, exactly 10 digits (drop +91 / 0 / spaces)
 - rent: monthly rent in rupees for this guest (for a short stay, the total charged); plain number
 - deposit: security deposit in rupees; plain number
-- rent_status, deposit_status: paid | pending (not paid) | partially_paid | not_updated (unknown) | not_applicable (none due)
+- rent_paid, deposit_paid: rupees received so far this month / of the deposit; an advance or token counts as rent paid
+- rent_status, deposit_status: paid | pending (not paid) | partially_paid | not_updated (unknown) | not_applicable (none due). When rent_paid / deposit_paid is given the app works the status out itself, so send the amount and leave the status out.
+- space: which part of the flat: hall | bedroom | flat (whole flat) | unfurnished_flat. Hall or bedroom = a PG bed; flat = the whole flat rented.
 - check_in: date the guest moved in
 - expected_checkout: planned leaving date; empty = monthly stay with no end date. It does not check the guest out; a checkout does.
 - notes: free text for anything else (part payments like "paid 3000 of 5500", company, other phone, ID given, etc.)
@@ -292,7 +323,11 @@ Array items:
 - At most 25 changes and about 6000 characters per link; for more, give numbered links (Link 1 of 3, ...), each one complete on its own.
 
 FROM A SHEET
-- Map its columns to the fields above by meaning, whatever they are called. If the sheet is my own export the columns are: Sr, Room, Type, Guest, Contact, Rent (₹), Rent status, Deposit (₹), Deposit status, Check-in, Expected check-out, Notes (Sr and Type are not stored).
+- Map its columns to the fields above by meaning, whatever they are called. If the sheet is my own export the columns are: Sr, Room, Type, Space, Guest, Contact, Rent (₹), Rent paid (₹), Rent status, Deposit (₹), Deposit paid (₹), Deposit status, Check-in, Expected check-out, Notes (Sr and Type are not stored).
+- A "Flat type" like "2 Sharing Hall", "3 Sharing Bedroom", "Full Flat", "1 BHK", "Unfurnished Flat": the part of the flat goes to space (hall / bedroom / flat / unfurnished_flat); the sharing count is not stored (it is the number of guests in the room). Plain "2 Sharing" with no hall/bedroom: leave space out.
+- One row per person. A full flat taken by a group (one row with several names, or "with X, Y, Z" in remarks) becomes one add per person, each with an equal share of the rent and deposit and of what was paid (say so in the summary); the first person keeps the contact, others get theirs if given.
+- "Rent paid" / "Adv" / "Token" -> rent_paid; "Deposit paid" -> deposit_paid. A computed "pending" column and a "Payment status" column are not needed when the paid amounts are there.
+- Rows marked cancelled: skip them and list them in the summary.
 - Clean values: "5.5k" / "Rs 5,500" -> 5500; dates in Indian order (DD/MM/YYYY) unless clearly not; words like Done / Received / Yes -> paid, No / Due -> pending, Half / Part -> partially_paid; blank -> leave the field out.
 - Room numbers without a wing: add the wing letter if this wing has only one letter in ROOMS; otherwise ask once.
 - A guest already in GUESTS (same room and name, or same contact) is an update of only the fields that differ, never a second add. Skip rows with no name.
@@ -307,7 +342,7 @@ Example link: ${base}${join}changes=${encodeURIComponent(JSON.stringify(ex))}
 ROOMS (room: type, people)
 ${summary.rooms.map(roomLine).join('\n') || '(none)'}
 
-GUESTS (room | name | rent | rent status | deposit | deposit status | check-in | expected check-out | notes)
+GUESTS (room | name | space | rent | rent paid | rent status | deposit | deposit paid | deposit status | check-in | expected check-out | notes)
 ${sorted.map(row).join('\n') || '(none)'}
 
 For now just reply "Ready" and wait for my first request.`
@@ -333,6 +368,8 @@ function fromOld(r) {
     name: String(pick(r, 'name', 'tenant', 'guest_name', 'guest')).trim(),
     contact: contact.length === 10 ? contact : '',
     rent: money(rent), deposit: money(deposit),
+    rent_paid: money(pick(r, 'rent_paid', 'rent_paid_')), deposit_paid: money(pick(r, 'deposit_paid', 'deposit_paid_')),
+    space: toSpace(pick(r, 'space')),
     rent_status: toStatus(pick(r, 'rent_status', 'payment')) ?? 'not_updated',
     deposit_status: toStatus(pick(r, 'deposit_status', 'payment')) ?? 'not_updated',
     check_in: toDate(pick(r, 'check_in', 'checkin', 'check_in_date')),

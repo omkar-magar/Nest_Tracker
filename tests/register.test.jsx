@@ -12,6 +12,7 @@ import GuestRegister from '../src/components/register/GuestRegister'
 import { roomUse } from '../src/components/dashboard/RoomsBoard'
 import { aiChatLinks, aiPrompt, buildPlan, clean, leavingSoon, parseImport, readChangesParam, roomKey, roomSummary, toDate } from '../src/services/register'
 import { ymd } from '../src/services/pg'
+import * as r from '../src/services/register'
 
 const guest = (id, room_no, name, extra = {}) => ({
   id, property_id: 'P1', room_no, sort_order: id, name, contact: '', rent: 5500, deposit: 5500,
@@ -104,8 +105,8 @@ describe('change links', () => {
     expect(t).toContain('https://x.test/admin/register?wing=P1&changes=')
     expect(t).toContain('Today is 2026-11-30')
     expect(t).toMatch(/101: PG, 3\n102: Rented, 1\n103: empty/)
-    expect(t).toContain('101 | Rahul Sinha | 5500 | Paid')
-    expect(t).toContain('102 | Neha Joshi | 12000 | Pending | 5500 | Not updated | - | - | Father [number], paid 3000 of 5500')
+    expect(t).toContain('101 | Rahul Sinha | - | 5500 | - | Paid')
+    expect(t).toContain('102 | Neha Joshi | - | 12000 | - | Pending | 5500 | - | Not updated | - | - | Father [number], paid 3000 of 5500')
     expect(t).toContain('Columns (field: meaning)')
     expect(t).toContain('FROM A SHEET')
     expect(t).not.toMatch(/9876543210|98220/)
@@ -245,7 +246,7 @@ describe('guest register screen', () => {
     await user.tab()
     await waitFor(() => expect(supabase.from).toHaveBeenCalledWith('register_guests'))
     expect(await within(dialog).findByText('Saved')).toBeInTheDocument()
-    expect(within(dialog).getByLabelText('Deposit status')).toHaveFocus()
+    expect(within(dialog).getByLabelText('Deposit paid (₹)')).toHaveFocus()
     await user.click(within(dialog).getByRole('button', { name: 'Done' }))
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
@@ -328,5 +329,32 @@ describe('buildings with wings', () => {
       [{ room_no: 'A-305', name: 'Other' }], { wing: 'A' })
     expect(out.ops[0].set.room_no).toBe('A-305')
     expect(out.past[0].set.room_no).toBe('A-101')
+  })
+})
+
+describe('amounts paid and space', () => {
+  it('reads Excel-style flat types and amounts', () => {
+    expect(['Hall', '2 Sharing Hall', '3 Sharing Bedroom', 'Full Flat (4 PG Setup)', '1 BHK', 'Unfurnished Flat', 'unfurnished_flat', '3 Sharing', '']
+      .map(r.toSpace)).toEqual(['hall', 'hall', 'bedroom', 'flat', 'flat', 'unfurnished_flat', 'unfurnished_flat', null, null])
+    expect(r.clean({ rent_paid: 'Rs 1,000', deposit_paid: '', space: 'Bedroom' })).toEqual({ rent_paid: 1000, deposit_paid: null, space: 'bedroom' })
+  })
+
+  it('adds up rupees still due from amounts, or the full amount when only marked pending', () => {
+    const g = (o) => ({ name: 'X', room_no: '101', ...o })
+    const sum = r.roomSummary([
+      g({ rent: 6000, rent_paid: 1000, rent_status: 'partially_paid', deposit: 6000, deposit_paid: 0 }),
+      g({ rent: 5000, rent_status: 'pending' }),
+      g({ rent: 5000, rent_status: 'partially_paid' }),
+      g({ rent: 5000, rent_paid: 7000, rent_status: 'paid' }),
+    ])
+    expect(sum.rentDue).toBe(10000)
+    expect(sum.depositDue).toBe(6000)
+  })
+
+  it('imports paid amounts and space from a CSV and checks them in change links', () => {
+    const { ops } = r.parseImport([{ room: '604', name: 'Anmol', rent_: '5700', rent_paid_: '1000', space: '2 Sharing Hall' }], [], { wing: 'B' })
+    expect(ops[0].set).toMatchObject({ room_no: 'B-604', rent: 5700, rent_paid: 1000, space: 'hall' })
+    const plan = r.buildPlan([{ op: 'add', set: { room_no: '101', name: 'Y', space: 'garage' } }], [], ['101'])
+    expect(plan.items[0].err).toMatch(/Invalid space/)
   })
 })
