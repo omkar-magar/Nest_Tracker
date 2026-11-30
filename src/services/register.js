@@ -1,4 +1,4 @@
-import { deleteRow, loadProperties, rows, rpc, updateRow } from './manage'
+import { deleteRow, insertRow, loadProperties, rows, rpc, updateRow } from './manage'
 import { ymd } from './pg'
 
 // Guest register: a room-by-room list of who is staying, without logins. Rules (who may edit, check-out,
@@ -98,6 +98,35 @@ export const departures = (bookings = [], leaving = []) => [
   ...bookings.map((b) => ({ ...b, id: `b${b.booking_id}`, source: 'app' })),
   ...leaving.map((g) => ({ id: `g${g.id}`, name: g.name, room: g.room, date: g.date, source: 'register' })),
 ].sort((a, b) => String(a.date).localeCompare(String(b.date)))
+
+// ---------------------------------------------------------------- notes tab
+// Quick notes per wing for what is not a guest in a room yet. Sections are fixed (see migration 20261201000002).
+export const NOTE_SECTIONS = [
+  { key: 'no_room', title: 'Booked, room not decided', hint: 'Advance taken; the flat is still to be given', amount: 'Advance (₹)', date: 'Expected joining' },
+  { key: 'cancelled', title: 'Cancelled bookings', hint: 'Who cancelled and what happened to the advance', amount: 'Advance kept (₹)', date: 'Cancelled on' },
+  { key: 'to_collect', title: 'Money to collect', hint: 'Dues, part payments and promises to pay', amount: 'To collect (₹)', date: 'Due on' },
+  { key: 'to_confirm', title: 'To check or confirm', hint: 'Dates, numbers or names still unclear', amount: 'Amount (₹)', date: 'Follow up on' },
+  { key: 'repairs', title: 'Rooms and repairs', hint: 'Things to fix, buy or set up in a flat', amount: 'Cost (₹)', date: 'By' },
+  { key: 'other', title: 'Other', hint: 'Anything else to remember', amount: 'Amount (₹)', date: 'Date' },
+]
+export const noteSection = (key) => NOTE_SECTIONS.find((x) => x.key === key) ?? NOTE_SECTIONS.at(-1)
+export function cleanNote(set) {
+  const contact = String(set.contact ?? '').replace(/\D/g, '')
+  if (contact && contact.length !== 10) throw new Error('Contact must be exactly 10 digits')
+  const title = String(set.title ?? '').trim()
+  if (!title) throw new Error('Write a name or subject')
+  return {
+    section: noteSection(set.section).key, title, contact,
+    amount: money(set.amount), due_on: set.due_on ? toDate(set.due_on) : null, body: String(set.body ?? '').trim(),
+  }
+}
+export const loadNotes = (pid) => rows('register_notes', '*', (q) => q.eq('property_id', pid).order('done').order('created_at', { ascending: false }).limit(500))
+export const addNote = (pid, set) => insertRow('register_notes', { property_id: pid, ...cleanNote(set) })
+export const saveNote = (id, set) => updateRow('register_notes', id, cleanNote(set))
+export const setNoteDone = (id, done) => updateRow('register_notes', id, { done })
+export const deleteNote = (id) => deleteRow('register_notes', id)
+// a "room not decided" note becomes a guest once the room is known
+export const noteToGuest = (n) => ({ name: n.title, contact: n.contact, rent_paid: n.amount ?? '', check_in: n.due_on ?? '', notes: n.body })
 
 // ---------------------------------------------------------------- values
 const NUMS = ['rent', 'deposit', 'rent_paid', 'deposit_paid']

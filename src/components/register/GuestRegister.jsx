@@ -12,6 +12,7 @@ import { formatDate, rupees } from '../../services/format'
 import ExtendStay from './ExtendStay'
 import { AddGuestModal, ChangesModal, CheckoutModal, History, PastGuests, StatusPill, Tools, spaceOpts } from './RegisterPanels'
 import NewRegistrations from './NewRegistrations'
+import RegisterNotes from './RegisterNotes'
 
 // The guest register for one property: who is in which room, rent and deposit, check-in / check-out dates.
 // Owner and managers edit; a caretaker with "view customers" switched on only reads. Room type (PG or rented)
@@ -89,7 +90,7 @@ function Register({ pid, canEdit }) {
   if (!list || rooms.loading) return <TableSkeleton />
 
   const reload = () => guests.reload()
-  const tabs = [['current', 'Current guests'], ...(canEdit ? [['new', 'New registrations']] : []), ['past', 'Past guests'], ...(canEdit ? [['history', 'Change history'], ['tools', 'Import and AI link']] : [])]
+  const tabs = [['current', 'Current guests'], ...(canEdit ? [['notes', 'Notes'], ['new', 'New registrations']] : []), ['past', 'Past guests'], ...(canEdit ? [['history', 'Change history'], ['tools', 'Import and AI link']] : [])]
   return (
     <div>
       {pending && !canEdit && <div className="mb-4"><Notice tone="warn">Only the owner or a manager can apply changes from a link.</Notice></div>}
@@ -97,6 +98,7 @@ function Register({ pid, canEdit }) {
       <Tabs label="Guest register" tabs={tabs} tab={tab} onTab={setTab} />
       {tab === 'new' && canEdit && <NewRegistrations pid={pid} onApproved={() => { reload(); setTab('current') }} />}
       {tab === 'current' && <Current pid={pid} list={list} setList={setList} rooms={rooms.data} roomNos={roomNos} canEdit={canEdit} reload={reload} />}
+      {tab === 'notes' && canEdit && <RegisterNotes pid={pid} roomNos={roomNos} onGuestAdded={reload} />}
       {tab === 'past' && <PastGuests pid={pid} canEdit={canEdit} onChanged={reload} />}
       {tab === 'history' && <History pid={pid} onChanged={reload} />}
       {tab === 'tools' && <Tools pid={pid} guests={list} roomNos={roomNos} rooms={rooms.data ?? []} wings={[...new Set((rooms.data ?? []).map((x) => x.wing).filter(Boolean))].sort()} onChanged={() => { reload(); setTab('current') }} />}

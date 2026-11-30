@@ -33,8 +33,8 @@ export function guestFields(roomNos) {
   ]
 }
 
-export function AddGuestModal({ pid, roomNos, room, after, onClose, onDone }) {
-  const [v, setV] = useState({ room_no: room || roomNos[0] || '', rent_status: 'not_updated', deposit_status: 'not_updated', check_in: ymd() })
+export function AddGuestModal({ pid, roomNos, room, after, prefill, onClose, onDone }) {
+  const [v, setV] = useState({ room_no: room || roomNos[0] || '', rent_status: 'not_updated', deposit_status: 'not_updated', check_in: ymd(), ...prefill })
   const a = useAction()
   const submit = async (e) => {
     e.preventDefault()

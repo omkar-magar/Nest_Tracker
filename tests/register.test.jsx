@@ -358,3 +358,52 @@ describe('amounts paid and space', () => {
     expect(plan.items[0].err).toMatch(/Invalid space/)
   })
 })
+
+describe('notes tab', () => {
+  const NOTES = [
+    { id: 1, property_id: 'P1', section: 'no_room', title: 'Swapnil Khatik', contact: '9309173485', amount: 1000, due_on: '2026-12-10', body: '2 sharing hall', done: false, created_by_name: 'Owner', created_at: '2026-12-01T10:00:00Z' },
+    { id: 2, property_id: 'P1', section: 'cancelled', title: 'Old Booking', contact: '', amount: 1000, due_on: null, body: '', done: true, created_by_name: '', created_at: '2026-11-20T10:00:00Z' },
+  ]
+
+  it('shows every section, hides done notes until asked, and is only for owner and managers', async () => {
+    db.tables.register_notes = { data: NOTES, error: null }
+    asRole('manager')
+    const user = userEvent.setup()
+    show(<GuestRegister />)
+    await user.click(await screen.findByRole('tab', { name: 'Notes' }))
+    for (const s of r.NOTE_SECTIONS) expect(await screen.findByRole('heading', { name: new RegExp(s.title) })).toBeInTheDocument()
+    expect(screen.getByText('Swapnil Khatik')).toBeInTheDocument()
+    expect(screen.getByText('₹1,000')).toBeInTheDocument()
+    expect(screen.queryByText('Old Booking')).not.toBeInTheDocument()
+    await user.click(screen.getByLabelText('Show done (1)'))
+    expect(screen.getByText('Old Booking')).toBeInTheDocument()
+  })
+
+  it('moves a room-not-decided note into the register with its details filled in', async () => {
+    db.tables.register_notes = { data: NOTES, error: null }
+    asRole('manager')
+    const user = userEvent.setup()
+    show(<GuestRegister />)
+    await user.click(await screen.findByRole('tab', { name: 'Notes' }))
+    await user.click(await screen.findByRole('button', { name: 'Add to register' }))
+    const dialog = screen.getByRole('dialog', { name: 'Add guest' })
+    expect(within(dialog).getByLabelText(/Guest name/)).toHaveValue('Swapnil Khatik')
+    expect(within(dialog).getByLabelText(/Contact/)).toHaveValue('9309173485')
+    expect(within(dialog).getByLabelText(/Rent paid/)).toHaveValue(1000)
+    expect(within(dialog).getByLabelText(/Check-in/)).toHaveValue('2026-12-10')
+  })
+
+  it('has no Notes tab for a caretaker', async () => {
+    asRole('employee')
+    show(<GuestRegister />)
+    await screen.findByRole('tab', { name: 'Current guests' })
+    expect(screen.queryByRole('tab', { name: 'Notes' })).not.toBeInTheDocument()
+  })
+
+  it('cleans a note before saving', () => {
+    expect(r.cleanNote({ section: 'nope', title: ' Swapnil ', contact: '93091 73485', amount: '₹1,000', due_on: '10/12/2026' }))
+      .toEqual({ section: 'other', title: 'Swapnil', contact: '9309173485', amount: 1000, due_on: '2026-12-10', body: '' })
+    expect(() => r.cleanNote({ title: '' })).toThrow(/name or subject/)
+    expect(() => r.cleanNote({ title: 'X', contact: '123' })).toThrow(/10 digits/)
+  })
+})
