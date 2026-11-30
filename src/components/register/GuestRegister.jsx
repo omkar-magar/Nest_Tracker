@@ -5,7 +5,8 @@ import useAsync from '../../hooks/useAsync'
 import { ActionMsg, Modal, Tabs, useAction } from '../manage/kit'
 import { Badge, Button, Card, Empty, ErrorBox, Notice, Stat, TableSkeleton, inputCls } from '../ui'
 import * as r from '../../services/register'
-import { download, exportExcel, exportPDF } from '../../services/exporters'
+import { download, exportExcelBook, exportPDFReport } from '../../services/exporters'
+import { monthLabel, registerReport } from '../../services/registerReport'
 import { ymd } from '../../services/pg'
 import { formatDate, rupees } from '../../services/format'
 import ExtendStay from './ExtendStay'
@@ -105,19 +106,6 @@ function Register({ pid, canEdit }) {
   )
 }
 
-const EXPORT_COLS = (kindOf) => [
-  { key: 'sr', label: 'Sr' }, { key: 'room_no', label: 'Room' },
-  { key: 'kind', label: 'Type', value: (g) => r.KIND_TEXT[kindOf[g.room_no]] },
-  { key: 'space', label: 'Space', value: (g) => r.SPACE_TEXT[g.space] ?? '' },
-  { key: 'name', label: 'Guest' }, { key: 'contact', label: 'Contact' },
-  { key: 'rent', label: 'Rent (₹)' }, { key: 'rent_paid', label: 'Rent paid (₹)' },
-  { key: 'rent_status', label: 'Rent status', value: (g) => r.STATUS_TEXT[g.rent_status] },
-  { key: 'deposit', label: 'Deposit (₹)' }, { key: 'deposit_paid', label: 'Deposit paid (₹)' },
-  { key: 'deposit_status', label: 'Deposit status', value: (g) => r.STATUS_TEXT[g.deposit_status] },
-  { key: 'check_in', label: 'Check-in', value: (g) => (g.check_in ? formatDate(g.check_in) : '') },
-  { key: 'expected_checkout', label: 'Expected check-out', value: (g) => (g.expected_checkout ? formatDate(g.expected_checkout) : '') },
-  { key: 'notes', label: 'Notes' },
-]
 
 function Current({ pid, list, setList, rooms, roomNos, canEdit, reload }) {
   const [edit, setEdit] = useState(false)
@@ -140,7 +128,6 @@ function Current({ pid, list, setList, rooms, roomNos, canEdit, reload }) {
 
   const sorted = r.sortGuests(list)
   const sum = r.roomSummary(sorted, rooms)
-  const kindOf = Object.fromEntries(sum.rooms.map((x) => [x.room_no, x.kind]))
   const filtering = q.trim() || rentF || depF || soon
   const needle = q.trim().toLowerCase()
   const match = (g) => (!needle || [g.name, g.contact, g.room_no].join(' ').toLowerCase().includes(needle))
@@ -152,7 +139,14 @@ function Current({ pid, list, setList, rooms, roomNos, canEdit, reload }) {
   const floors = [...new Set(shownRooms.map((x) => x.floor))]
   const shownCount = shownRooms.reduce((s, x) => s + x.shown.length, 0)
   const saved = (g) => setList((l) => l.map((x) => (x.id === g.id ? { ...x, ...g } : x)))
-  const exportRows = sorted.map((g, i) => ({ ...g, sr: i + 1 }))
+  const [month, setMonth] = useState(() => ymd().slice(0, 7))
+  // staying guests plus the chosen month's new guests, short stays and check-outs, each its own sheet / section
+  const exportReport = (asPdf) => a.run(async () => {
+    const rep = registerReport({ guests: sorted, past: await r.loadPastGuests(pid), rooms, month })
+    const name = `Guest register ${monthLabel(month)}`
+    if (asPdf) await exportPDFReport(name, rep.sheets, rep.subtitle)
+    else exportExcelBook(name, rep.sheets)
+  })
   const backup = () => a.run(async () => {
     const [past, history] = await Promise.all([r.loadPastGuests(pid), r.loadRegisterHistory(pid)])
     const blob = new Blob([JSON.stringify({ exported_at: new Date().toISOString(), property_id: pid, guests: sorted, past_guests: past, history }, null, 1)], { type: 'application/json' })
@@ -176,10 +170,13 @@ function Current({ pid, list, setList, rooms, roomNos, canEdit, reload }) {
         {/* the three downloads share one menu */}
         <details className="relative">
           <summary className="inline-flex cursor-pointer list-none items-center rounded-full border border-navy/30 px-5 py-2 text-sm font-semibold hover:bg-navy/5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-navy [&::-webkit-details-marker]:hidden">Export ▾</summary>
-          <div className="absolute left-0 z-20 mt-1 w-48 rounded-2xl border border-navy/10 bg-white p-1 shadow-lg">
-            <button className={menuItem} onClick={() => exportExcel('Guest register', exportRows, EXPORT_COLS(kindOf))}>Export Excel</button>
-            <button className={menuItem} onClick={() => a.run(() => exportPDF('Guest register', exportRows, EXPORT_COLS(kindOf),
-              `${sum.people} guests · ${sum.occupiedRooms}/${sum.totalRooms} rooms occupied · PG ${sum.pgRooms} rooms (${sum.pgPeople} people) · rented ${sum.rentedRooms}`))}>Export PDF</button>
+          <div className="absolute left-0 z-20 mt-1 w-64 rounded-2xl border border-navy/10 bg-white p-1 shadow-lg">
+            <label className="block px-3 py-2 text-xs font-medium text-slate-600">History month
+              <input type="month" className={`${inputCls} mt-1`} value={month} max={ymd().slice(0, 7)} onChange={(e) => e.target.value && setMonth(e.target.value)} />
+              <span className="mt-1 block font-normal">Adds new guests, short stays and check-outs of that month, each on its own sheet.</span>
+            </label>
+            <button className={menuItem} disabled={a.busy} onClick={() => exportReport(false)}>Export Excel</button>
+            <button className={menuItem} disabled={a.busy} onClick={() => exportReport(true)}>Export PDF</button>
             {canEdit && <button className={menuItem} disabled={a.busy} onClick={backup}>Backup (JSON)</button>}
           </div>
         </details>

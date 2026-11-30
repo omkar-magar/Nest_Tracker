@@ -75,28 +75,32 @@ export function zip(files) {
 const xml = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 const colName = (i) => { let s = ''; for (i += 1; i > 0; i = Math.floor((i - 1) / 26)) s = String.fromCharCode(65 + ((i - 1) % 26)) + s; return s }
 
-export function xlsxBlob(sheetName, rows, columns) {
+// sheets: [{ name, rows, columns }] -> one workbook with a tab per sheet (names cut to Excel's 31 characters)
+export function xlsxBookBlob(sheets) {
   const line = (cells, r) => `<row r="${r}">${cells.map((v, i) => {
     const ref = `${colName(i)}${r}`
     return typeof v === 'number' && Number.isFinite(v)
       ? `<c r="${ref}"><v>${v}</v></c>`
       : `<c r="${ref}" t="inlineStr"><is><t xml:space="preserve">${xml(v)}</t></is></c>`
   }).join('')}</row>`
-  const data = [line(columns.map((c) => c.label), 1), ...rows.map((row, i) => line(columns.map((c) => cell(row, c)), i + 2))].join('')
-  const name = xml(sheetName.slice(0, 31).replace(/[\\/?*[\]:]/g, ' '))
+  const names = sheets.map((sh) => xml(sh.name.slice(0, 31).replace(/[\\/?*[\]:]/g, ' ')))
+  const n = sheets.map((_, i) => i + 1)
   return zip([
-    ['[Content_Types].xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>'],
+    ['[Content_Types].xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>${n.map((i) => `<Override PartName="/xl/worksheets/sheet${i}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('')}</Types>`],
     ['_rels/.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>'],
-    ['xl/workbook.xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="${name}" sheetId="1" r:id="rId1"/></sheets></workbook>`],
-    ['xl/_rels/workbook.xml.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>'],
-    ['xl/worksheets/sheet1.xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>${data}</sheetData></worksheet>`],
+    ['xl/workbook.xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>${n.map((i) => `<sheet name="${names[i - 1]}" sheetId="${i}" r:id="rId${i}"/>`).join('')}</sheets></workbook>`],
+    ['xl/_rels/workbook.xml.rels', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${n.map((i) => `<Relationship Id="rId${i}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i}.xml"/>`).join('')}</Relationships>`],
+    ...sheets.map(({ rows, columns }, i) => [`xl/worksheets/sheet${i + 1}.xml`,
+      `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>${[line(columns.map((c) => c.label), 1), ...rows.map((row, r) => line(columns.map((c) => cell(row, c)), r + 2))].join('')}</sheetData></worksheet>`]),
   ])
 }
+export const xlsxBlob = (sheetName, rows, columns) => xlsxBookBlob([{ name: sheetName, rows, columns }])
 
-export const exportExcel = (name, rows, columns) => {
-  const blob = xlsxBlob(name, rows, columns)
-  download(`${slug(name)}-${stamp()}.xlsx`, new Blob([blob], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }))
-}
+const XLSX_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+export const exportExcel = (name, rows, columns) =>
+  download(`${slug(name)}-${stamp()}.xlsx`, new Blob([xlsxBlob(name, rows, columns)], { type: XLSX_TYPE }))
+export const exportExcelBook = (name, sheets) =>
+  download(`${slug(name)}-${stamp()}.xlsx`, new Blob([xlsxBookBlob(sheets)], { type: XLSX_TYPE }))
 
 // ---------------------------------------------------------------- PDF (jsPDF is loaded only when asked for)
 export async function exportPDF(name, rows, columns, subtitle = '') {
@@ -114,6 +118,38 @@ export async function exportPDF(name, rows, columns, subtitle = '') {
     styles: { fontSize: 8, cellPadding: 3 },
     headStyles: { fillColor: [28, 31, 74] },
   })
+  doc.save(`${slug(name)}-${stamp()}.pdf`)
+}
+
+// sections: [{ title, rows, columns }] one after another in one landscape PDF; an empty section says so
+export async function exportPDFReport(name, sections, subtitle = '') {
+  const [{ jsPDF }, { autoTable }] = await Promise.all([import('jspdf'), import('jspdf-autotable')])
+  const doc = new jsPDF({ orientation: 'landscape', unit: 'pt' })
+  const pdfText = (v) => String(v).replace(/₹/g, 'Rs ')
+  doc.setFontSize(14)
+  doc.text(`YOLO Nest · ${name}`, 40, 40)
+  doc.setFontSize(9)
+  doc.text(pdfText(`${subtitle ? subtitle + ' · ' : ''}Generated ${new Date().toLocaleString('en-IN')}`), 40, 56)
+  let y = 78
+  for (const sec of sections) {
+    if (y > doc.internal.pageSize.getHeight() - 90) { doc.addPage(); y = 40 }
+    doc.setFontSize(11)
+    doc.text(pdfText(`${sec.title}${sec.rows.length ? ` (${sec.rows.length})` : ''}`), 40, y)
+    if (!sec.rows.length) {
+      doc.setFontSize(9)
+      doc.text('None', 40, y + 16)
+      y += 36
+      continue
+    }
+    autoTable(doc, {
+      startY: y + 8,
+      head: [sec.columns.map((c) => pdfText(c.label))],
+      body: sec.rows.map((r) => sec.columns.map((c) => pdfText(cell(r, c)))),
+      styles: { fontSize: 7, cellPadding: 2.5 },
+      headStyles: { fillColor: [28, 31, 74] },
+    })
+    y = doc.lastAutoTable.finalY + 28
+  }
   doc.save(`${slug(name)}-${stamp()}.pdf`)
 }
 
