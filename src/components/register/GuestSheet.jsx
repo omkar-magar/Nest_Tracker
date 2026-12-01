@@ -11,21 +11,21 @@ import { TYPE_OPTS, spaceOpts } from './RegisterPanels'
 // register_apply, so they land in Change history and can be undone. Enter / up / down move between rows.
 const STATUS_OPTS = [['', '—'], ...r.STATUSES.map((s) => [s, r.STATUS_TEXT[s]])]
 const COLS = [
-  { k: 'room_no', label: 'Room', w: 'w-24', sticky: 'left-10', options: 'rooms' }, // the wing's rooms, filled in per sheet
-  { k: 'name', label: 'Guest name', w: 'w-44', sticky: 'left-34' },
-  { k: 'contact', label: 'Contact', w: 'w-32', type: 'tel' },
-  { k: 'space', label: 'Space', w: 'w-36', options: spaceOpts },
-  { k: 'room_type', label: 'Room type', w: 'w-44', options: TYPE_OPTS },
-  { k: 'rent', label: 'Rent (₹)', w: 'w-24', type: 'num' },
-  { k: 'rent_paid', label: 'Rent paid (₹)', w: 'w-24', type: 'num' },
-  { k: 'rent_status', label: 'Rent status', w: 'w-36', options: STATUS_OPTS },
-  { k: 'deposit', label: 'Deposit (₹)', w: 'w-24', type: 'num' },
-  { k: 'deposit_paid', label: 'Deposit paid (₹)', w: 'w-24', type: 'num' },
-  { k: 'deposit_status', label: 'Deposit status', w: 'w-36', options: STATUS_OPTS },
-  { k: 'check_in', label: 'Check-in', w: 'w-36', type: 'date' },
-  { k: 'expected_checkout', label: 'Expected check-out', w: 'w-36', type: 'date' },
-  { k: 'due_date', label: 'Rent due date', w: 'w-36', type: 'date', oldOnly: true },
-  { k: 'notes', label: 'Notes', w: 'w-72' },
+  { k: 'room_no', label: 'Room', w: 'w-28 min-w-28 max-w-28', sticky: 'left-10', options: 'rooms' }, // the wing's rooms, filled in per sheet
+  { k: 'name', label: 'Guest name', w: 'w-48 min-w-48 max-w-48', sticky: 'left-38' },
+  { k: 'contact', label: 'Contact', w: 'w-32 min-w-32', type: 'tel' },
+  { k: 'space', label: 'Space', w: 'w-36 min-w-36', options: spaceOpts },
+  { k: 'room_type', label: 'Room type', w: 'w-48 min-w-48', options: TYPE_OPTS },
+  { k: 'rent', label: 'Rent (₹)', w: 'w-28 min-w-28', type: 'num' },
+  { k: 'rent_paid', label: 'Rent paid (₹)', w: 'w-28 min-w-28', type: 'num' },
+  { k: 'rent_status', label: 'Rent status', w: 'w-40 min-w-40', options: STATUS_OPTS },
+  { k: 'deposit', label: 'Deposit (₹)', w: 'w-28 min-w-28', type: 'num' },
+  { k: 'deposit_paid', label: 'Deposit paid (₹)', w: 'w-32 min-w-32', type: 'num' },
+  { k: 'deposit_status', label: 'Deposit status', w: 'w-40 min-w-40', options: STATUS_OPTS },
+  { k: 'check_in', label: 'Check-in', w: 'w-40 min-w-40', type: 'date' },
+  { k: 'expected_checkout', label: 'Expected check-out', w: 'w-40 min-w-40', type: 'date' },
+  { k: 'due_date', label: 'Rent due date', w: 'w-40 min-w-40', type: 'date', oldOnly: true },
+  { k: 'notes', label: 'Notes', w: 'w-80 min-w-80' },
 ]
 const TOTALS = ['rent', 'rent_paid', 'deposit', 'deposit_paid']
 const NONE = {}
@@ -123,13 +123,13 @@ export default function GuestSheet({ pid }) {
         <div className="mt-4"><Empty title={needle ? 'No guests match' : 'No guests yet'}>Use + Add row to add one.</Empty></div>
       ) : (
         <div className="mt-3 max-h-[75vh] overflow-auto rounded-2xl border border-navy/10 bg-white" onKeyDown={move}>
-          <table className="border-separate border-spacing-0 text-left text-sm">
+          <table className="w-max table-fixed border-separate border-spacing-0 text-left text-sm">
             <caption className="sr-only">Guest register sheet, every field editable</caption>
             <thead className="text-xs text-slate-600">
               <tr>
                 <th scope="col" className="sticky left-0 top-0 z-30 w-10 min-w-10 border-b border-r border-navy/10 bg-cream px-2 py-2 font-semibold">#</th>
                 {COLS.map((c) => (
-                  <th key={c.k} scope="col" className={`sticky top-0 ${c.sticky ? `${c.sticky} z-30` : 'z-20'} border-b border-r border-navy/10 bg-cream px-2 py-2 font-semibold whitespace-nowrap`}>{c.label}</th>
+                  <th key={c.k} scope="col" className={`${c.w} sticky top-0 ${c.sticky ? `${c.sticky} z-30` : 'z-20'} border-b border-r border-navy/10 bg-cream px-2 py-2 font-semibold whitespace-nowrap`}>{c.label}</th>
                 ))}
               </tr>
             </thead>
@@ -147,7 +147,7 @@ export default function GuestSheet({ pid }) {
               <tr>
                 <td className="sticky bottom-0 left-0 z-20 border-t border-navy/10 bg-cream px-2 py-2" />
                 {COLS.map((c, i) => (
-                  <td key={c.k} className={`sticky bottom-0 ${c.sticky ? `${c.sticky} z-20` : 'z-10'} whitespace-nowrap border-t border-navy/10 bg-cream px-2 py-2`}>
+                  <td key={c.k} className={`${c.w} sticky bottom-0 ${c.sticky ? `${c.sticky} z-20` : 'z-10'} whitespace-nowrap border-t border-navy/10 bg-cream px-2 py-2`}>
                     {i === 0 ? 'Total' : i === 1 ? `${shown.filter(r.occupies).length} guests` : TOTALS.includes(c.k) ? rupees(total(c.k)) : ''}
                   </td>
                 ))}
@@ -179,7 +179,7 @@ const SheetRow = memo(function SheetRow({ id, n, upcoming, isNew, saved = NONE, 
         const changed = isNew ? v !== '' : v.trim() !== r.sheetText(saved[c.k]).trim()
         const tone = err ? 'bg-red-50 ring-2 ring-inset ring-red-500' : changed ? 'bg-sun/30' : 'bg-white'
         const label = `${c.label}, ${name}`
-        const cls = `block w-full ${c.w} bg-transparent px-2 py-1.5 text-sm text-navy focus:outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-navy`
+        const cls = `block w-full min-w-0 bg-transparent px-2 py-1.5 text-sm text-navy focus:outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-navy`
         let input
         if (isNew && c.oldOnly) input = <span className="block px-2 py-1.5 text-xs text-slate-500">After saving</span>
         else if (c.options) {
@@ -201,7 +201,7 @@ const SheetRow = memo(function SheetRow({ id, n, upcoming, isNew, saved = NONE, 
         }
         return (
           // the tone sits on an inner box so frozen columns stay opaque over what scrolls under them
-          <td key={c.k} className={`${c.sticky ? `sticky ${c.sticky} z-10` : ''} border-b border-r border-navy/10 bg-white p-0`}>
+          <td key={c.k} className={`${c.w} ${c.sticky ? `sticky ${c.sticky} z-10` : ''} border-b border-r border-navy/10 bg-white p-0`}>
             <div className={tone}>
               {input}
               {c.k === 'name' && upcoming && <span className="block px-2 pb-1"><Badge tone="amber">Booked ahead</Badge></span>}
