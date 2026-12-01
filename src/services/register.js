@@ -225,6 +225,55 @@ export const leavingSoon = (g, days = 7, today = ymd()) => {
 }
 export const nightsBetween = (a, b) => (a && b ? Math.round((new Date(`${b}T00:00`) - new Date(`${a}T00:00`)) / 864e5) : null)
 
+// ---------------------------------------------------------------- sheet editor (every guest, every field, one Save)
+// due_date is not taken by register_apply, so it is saved on its own (saveDueDates) and only for existing guests.
+export const sheetText = (v) => (v === null || v === undefined ? '' : String(v))
+// what is wrong with one typed value, or ''
+export function sheetError(k, v) {
+  const s = String(v ?? '').trim()
+  if (k === 'room_no') return s ? '' : 'Room is required'
+  if (!s) return ''
+  if (k === 'contact' && !/^\d{10}$/.test(s)) return 'Exactly 10 digits'
+  if (NUMS.includes(k) && money(s) === null) return 'Numbers only'
+  if (DATES.includes(k) && !toDate(s)) return 'Not a date'
+  return ''
+}
+// guests: rows as loaded; drafts: { id: { field: typed } }; added: [{ key, ...typed }] new rows.
+// -> { ops (for applyChanges), dueDates: [{ id, due_date }], errors: { 'id:field': msg }, count }
+export function sheetChanges(guests, drafts = {}, added = []) {
+  const ops = []; const dueDates = []; const errors = {}
+  let count = 0
+  for (const g of guests) {
+    const d = drafts[g.id]
+    if (!d) continue
+    const set = {}
+    for (const [k, v] of Object.entries(d)) {
+      if (String(v).trim() === sheetText(g[k]).trim()) continue
+      const err = sheetError(k, v)
+      if (err) { errors[`${g.id}:${k}`] = err; continue }
+      count += 1
+      if (k === 'due_date') dueDates.push({ id: g.id, due_date: v ? toDate(v) : null })
+      else set[k] = v
+    }
+    if (Object.keys(set).length) ops.push({ op: 'update', id: g.id, set: clean(set) })
+  }
+  for (const row of added) {
+    const typed = Object.fromEntries(Object.entries(row).filter(([k, v]) => k !== 'key' && String(v ?? '').trim() !== ''))
+    if (!Object.keys(typed).length) continue // an empty new row is ignored
+    let bad = false
+    for (const k of ['room_no', ...Object.keys(typed)]) {
+      const err = sheetError(k, row[k])
+      if (err) { errors[`${row.key}:${k}`] = err; bad = true }
+    }
+    if (bad) continue
+    count += 1
+    const { due_date: _, ...set } = typed
+    ops.push({ op: 'add', set: clean(set) })
+  }
+  return { ops, dueDates, errors, count }
+}
+export const saveDueDates = (list) => Promise.all(list.map((x) => updateRow('register_guests', x.id, { due_date: x.due_date })))
+
 // ---------------------------------------------------------------- change links (?changes=[...])
 // The same link format the old stand-alone page used, so instructions already pasted into an AI keep working.
 // "flat" is accepted for room_no and status labels like "Paid" for keys. "delete" checks the guest out today.

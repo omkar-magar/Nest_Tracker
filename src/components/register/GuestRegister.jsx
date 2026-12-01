@@ -3,6 +3,7 @@ import { useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
 import useAsync from '../../hooks/useAsync'
 import { ActionMsg, Modal, Tabs, useAction } from '../manage/kit'
+import { useBase } from '../manage/base'
 import { Badge, Button, Card, Empty, ErrorBox, Notice, Stat, TableSkeleton, inputCls } from '../ui'
 import * as r from '../../services/register'
 import { download } from '../../services/exporters'
@@ -115,6 +116,7 @@ function Register({ pid, canEdit }) {
 
 function Current({ pid, list, setList, rooms, roomNos, canEdit, reload, onUpcoming }) {
   const [edit, setEdit] = useState(false)
+  const base = useBase()
   const location = useLocation()
   const [q, setQ] = useState(() => new URLSearchParams(location.search).get('q') ?? '')
   const [rentF, setRentF] = useState('')
@@ -184,6 +186,7 @@ function Current({ pid, list, setList, rooms, roomNos, canEdit, reload, onUpcomi
 
       <div className="mt-4 flex flex-wrap gap-2">
         {canEdit && <Button variant="sun" onClick={() => setAdding({})}>+ Add guest</Button>}
+        {canEdit && <Button variant="outline" to={`${base}/register/sheet?wing=${pid}`}>Edit as sheet</Button>}
         {canEdit && view === 'rooms' && <Button variant="outline" aria-pressed={edit} onClick={() => setEdit(!edit)}>{edit ? 'Edit mode: on (saves as you type)' : 'Edit mode: off'}</Button>}
         <Button variant="outline" onClick={openExport}>Export…</Button>
         {canEdit && <Button variant="outline" disabled={a.busy} onClick={backup}>Backup (JSON)</Button>}

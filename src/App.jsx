@@ -38,6 +38,7 @@ const Properties = lazy(() => import('./pages/manage/Properties'))
 const Beds = lazy(() => import('./pages/manage/Beds'))
 const Tenants = lazy(() => import('./pages/manage/Tenants'))
 const Register = lazy(() => import('./pages/manage/Register'))
+const RegisterSheet = lazy(() => import('./pages/manage/RegisterSheet'))
 const TenantDetail = lazy(() => import('./pages/manage/TenantDetail'))
 const CheckIn = lazy(() => import('./pages/manage/CheckIn'))
 const Billing = lazy(() => import('./pages/manage/Billing'))
@@ -95,6 +96,7 @@ const consoleRoutes = () => (
     <Route path="beds" element={<Beds />} />
     <Route path="inventory" element={only(MANAGE, <Inventory />)} />
     <Route path="register" element={only(MANAGE, <Register />)} />
+    <Route path="register/sheet" element={only(MANAGE, <RegisterSheet />)} />
     <Route path="registrations" element={only(MANAGE, <RegistrationsHome />)} />
     <Route path="activity" element={only(['admin'], <Activity />)} />
     <Route path="tenants" element={only(MANAGE, <Tenants />)} />
