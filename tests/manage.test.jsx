@@ -118,9 +118,11 @@ describe('exports and imports', () => {
     expect(text).toContain('<v>10</v>')
     expect(text).toContain('Ravi')
   })
-  it('DataTable searches, sorts and offers CSV / Excel / PDF', async () => {
+  it('DataTable searches, sorts and offers an export dialog', async () => {
     render(<DataTable title="T" rows={[{ id: 1, n: 'Beta', v: 2 }, { id: 2, n: 'Alpha', v: 1 }]} columns={[{ key: 'n', label: 'Name' }, { key: 'v', label: 'Value' }]} />)
-    for (const b of ['CSV', 'Excel', 'PDF']) expect(screen.getByRole('button', { name: b })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Export…' }))
+    for (const b of [/Excel/, /PDF/, /CSV/]) expect(screen.getByRole('radio', { name: b })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }))
     await userEvent.click(screen.getByRole('button', { name: 'Name' }))
     const rows = screen.getAllByRole('row').slice(1).map((r) => r.textContent)
     expect(rows[0]).toContain('Alpha')

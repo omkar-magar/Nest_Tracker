@@ -1,13 +1,14 @@
 import { useMemo, useState } from 'react'
 import { Empty, inputCls } from '../ui'
-import { exportCSV, exportExcel, exportPDF } from '../../services/exporters'
+import ExportDialog from './ExportDialog'
 
-// Searchable, sortable table with CSV / Excel / PDF export of exactly the rows shown.
+// Searchable, sortable table. Export opens a dialog: rows shown or all rows, columns, Excel / PDF / CSV and layout.
 // columns: [{ key, label, render?(row), value?(row) (sort + export), noExport, className }]
 export default function DataTable({ rows, columns, title = 'Export', search = true, filters, onRowClick, empty = 'Nothing here yet', pageSize = 50, exportable = true, initialQuery = '' }) {
   const [q, setQ] = useState(initialQuery)
   const [sort, setSort] = useState(null)
   const [limit, setLimit] = useState(pageSize)
+  const [exporting, setExporting] = useState(false)
   const val = (row, c) => (c.value ? c.value(row) : row[c.key])
 
   const shown = useMemo(() => {
@@ -31,8 +32,16 @@ export default function DataTable({ rows, columns, title = 'Export', search = tr
   const exportCols = columns.filter((c) => !c.noExport)
   const toggle = (key) => setSort((s) => (s?.key === key ? { key, dir: s.dir === 'asc' ? 'desc' : 'asc' } : { key, dir: 'asc' }))
 
+  const filtered = shown.length !== rows.length
+  const sheet = (list) => [{ name: title, rows: list, columns: exportCols }]
   return (
     <div>
+      {exporting && (
+        <ExportDialog title={title} onClose={() => setExporting(false)}
+          scopes={filtered
+            ? [{ key: 'shown', label: `Rows shown now (${shown.length}, as filtered and sorted)`, sheets: sheet(shown) }, { key: 'all', label: `All rows (${rows.length})`, sheets: sheet(rows) }]
+            : [{ key: 'all', label: 'All rows', sheets: sheet(shown) }]} />
+      )}
       <div className="mb-3 flex flex-wrap items-end gap-2">
         {search && (
           <label className="min-w-[12rem] flex-1 text-sm">
@@ -42,14 +51,10 @@ export default function DataTable({ rows, columns, title = 'Export', search = tr
         )}
         {filters}
         {exportable && rows.length > 0 && (
-          <div className="flex gap-1" aria-label="Export">
-            {[['CSV', exportCSV], ['Excel', exportExcel], ['PDF', exportPDF]].map(([name, fn]) => (
-              <button key={name} onClick={() => fn(title, shown, exportCols)}
-                className="rounded-full border border-navy/20 px-3 py-1.5 text-xs font-semibold text-navy hover:bg-navy/5 focus-visible:outline-2 focus-visible:outline-navy">
-                {name}
-              </button>
-            ))}
-          </div>
+          <button type="button" onClick={() => setExporting(true)}
+            className="rounded-full border border-navy/20 px-3 py-1.5 text-xs font-semibold text-navy hover:bg-navy/5 focus-visible:outline-2 focus-visible:outline-navy">
+            Export…
+          </button>
         )}
       </div>
       {shown.length === 0 ? <Empty title={q ? 'No matches' : empty} /> : (

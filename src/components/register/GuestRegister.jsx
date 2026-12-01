@@ -5,7 +5,8 @@ import useAsync from '../../hooks/useAsync'
 import { ActionMsg, Modal, Tabs, useAction } from '../manage/kit'
 import { Badge, Button, Card, Empty, ErrorBox, Notice, Stat, TableSkeleton, inputCls } from '../ui'
 import * as r from '../../services/register'
-import { download, exportExcelBook, exportPDFReport } from '../../services/exporters'
+import { download } from '../../services/exporters'
+import ExportDialog from '../manage/ExportDialog'
 import { monthLabel, registerReport } from '../../services/registerReport'
 import { ymd } from '../../services/pg'
 import { formatDate, rupees } from '../../services/format'
@@ -143,12 +144,14 @@ function Current({ pid, list, setList, rooms, roomNos, canEdit, reload }) {
   const saved = (g) => setList((l) => l.map((x) => (x.id === g.id ? { ...x, ...g } : x)))
   const [month, setMonth] = useState(() => ymd().slice(0, 7))
   // staying guests plus the chosen month's new guests, short stays and check-outs, each its own sheet / section
-  const exportReport = (asPdf) => a.run(async () => {
-    const rep = registerReport({ guests: sorted, past: await r.loadPastGuests(pid), rooms, month })
-    const name = `Guest register ${monthLabel(month)}`
-    if (asPdf) await exportPDFReport(name, rep.sheets, rep.subtitle)
-    else exportExcelBook(name, rep.sheets)
-  })
+  const [exporting, setExporting] = useState(false)
+  const [past, setPast] = useState(null)
+  const openExport = () => {
+    setExporting(true)
+    setPast(null)
+    r.loadPastGuests(pid).then(setPast, (e) => { setExporting(false); a.run(async () => { throw e }) })
+  }
+  const report = exporting && past ? registerReport({ guests: sorted, past, rooms, month }) : null
   const backup = () => a.run(async () => {
     const [past, history] = await Promise.all([r.loadPastGuests(pid), r.loadRegisterHistory(pid)])
     const blob = new Blob([JSON.stringify({ exported_at: new Date().toISOString(), property_id: pid, guests: sorted, past_guests: past, history }, null, 1)], { type: 'application/json' })
@@ -169,21 +172,18 @@ function Current({ pid, list, setList, rooms, roomNos, canEdit, reload }) {
       <div className="mt-4 flex flex-wrap gap-2">
         {canEdit && <Button variant="sun" onClick={() => setAdding({})}>+ Add guest</Button>}
         {canEdit && view === 'rooms' && <Button variant="outline" aria-pressed={edit} onClick={() => setEdit(!edit)}>{edit ? 'Edit mode: on (saves as you type)' : 'Edit mode: off'}</Button>}
-        {/* the three downloads share one menu */}
-        <details className="relative">
-          <summary className="inline-flex cursor-pointer list-none items-center rounded-full border border-navy/30 px-5 py-2 text-sm font-semibold hover:bg-navy/5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-navy [&::-webkit-details-marker]:hidden">Export ▾</summary>
-          <div className="absolute left-0 z-20 mt-1 w-64 rounded-2xl border border-navy/10 bg-white p-1 shadow-lg">
-            <label className="block px-3 py-2 text-xs font-medium text-slate-600">History month
-              <input type="month" className={`${inputCls} mt-1`} value={month} max={ymd().slice(0, 7)} onChange={(e) => e.target.value && setMonth(e.target.value)} />
-              <span className="mt-1 block font-normal">Adds new guests, short stays and check-outs of that month, each on its own sheet.</span>
-            </label>
-            <button className={menuItem} disabled={a.busy} onClick={() => exportReport(false)}>Export Excel</button>
-            <button className={menuItem} disabled={a.busy} onClick={() => exportReport(true)}>Export PDF</button>
-            {canEdit && <button className={menuItem} disabled={a.busy} onClick={backup}>Backup (JSON)</button>}
-          </div>
-        </details>
+        <Button variant="outline" onClick={openExport}>Export…</Button>
+        {canEdit && <Button variant="outline" disabled={a.busy} onClick={backup}>Backup (JSON)</Button>}
       </div>
       <div className="mt-2"><ActionMsg action={a} /></div>
+      {exporting && (
+        <ExportDialog title={`Guest register ${monthLabel(month)}`} subtitle={report?.subtitle} sheets={report?.sheets ?? null} onClose={() => setExporting(false)}>
+          <label className="block text-sm font-medium">History month
+            <input type="month" className={`${inputCls} mt-1`} value={month} max={ymd().slice(0, 7)} onChange={(e) => e.target.value && setMonth(e.target.value)} />
+            <span className="mt-1 block text-xs font-normal text-slate-600">Adds new guests, short stays and check-outs of that month, each on its own sheet.</span>
+          </label>
+        </ExportDialog>
+      )}
 
       <div className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-5" role="search">
         <div className="flex gap-2 lg:col-span-2">
@@ -314,7 +314,6 @@ function GuestItem({ g, edit, canEdit, roomNos, onSaved, onCheckout }) {
 // On phones only room, name and rent status show. Empty rooms only show when filtered for.
 const COLS = [['Sr'], ['Room', true], ['Type'], ['Guest', true], ['Contact'], ['Rent status', true], ['Check-in'], ['Expected check-out']]
 const td = 'px-3 py-2 align-top'
-const menuItem = 'block w-full rounded-xl px-3 py-2 text-left text-sm font-medium hover:bg-navy/5 focus-visible:outline-2 focus-visible:outline-navy disabled:opacity-50'
 const wide = 'hidden sm:table-cell' // columns left out on phones
 const STICKY = 'sticky right-0 whitespace-nowrap shadow-[-6px_0_6px_-6px_rgba(0,0,0,0.15)]'
 const shortKind = (room) => (room.kind === 'pg' ? `PG · ${room.people}` : room.kind === 'rented' ? 'Rented' : 'Empty')
