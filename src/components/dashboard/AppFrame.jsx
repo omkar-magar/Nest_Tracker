@@ -13,6 +13,9 @@ export default function AppFrame({ title, nav, actions, tools, children }) {
   const { profile, role, signOut } = useAuth()
   const [open, setOpen] = useState(false)
   const close = () => setOpen(false)
+  // PC only: the sidebar can be folded away for wide pages (register sheet); remembered on this device
+  const [folded, setFolded] = useState(() => { try { return localStorage.getItem('yolo.menu.folded') === '1' } catch { return false } })
+  const fold = () => setFolded((v) => { try { localStorage.setItem('yolo.menu.folded', v ? '0' : '1') } catch { /* private mode */ } return !v })
   useEffect(() => {
     if (!open) return undefined
     const esc = (e) => e.key === 'Escape' && setOpen(false)
@@ -24,7 +27,7 @@ export default function AppFrame({ title, nav, actions, tools, children }) {
     <div className="min-h-screen text-navy lg:flex">
       {open && <div className="fixed inset-0 z-40 bg-navy/40 lg:hidden" aria-hidden="true" onClick={close} />}
       <aside id="app-menu" aria-label="Menu"
-        className={`fixed inset-y-0 left-0 z-50 flex w-64 shrink-0 flex-col border-r border-navy/10 bg-white transition-transform lg:sticky lg:top-0 lg:z-auto lg:h-screen lg:translate-x-0 ${open ? 'translate-x-0 shadow-xl' : '-translate-x-full max-lg:invisible'}`}>
+        className={`fixed inset-y-0 left-0 z-50 flex w-64 shrink-0 flex-col border-r border-navy/10 bg-white transition-transform lg:sticky lg:top-0 lg:z-auto lg:h-screen lg:translate-x-0 ${folded ? 'lg:hidden' : ''} ${open ? 'translate-x-0 shadow-xl' : '-translate-x-full max-lg:invisible'}`}>
         <div className="flex items-center justify-between gap-2 border-b border-navy/10 px-4 py-3">
           <span className="flex min-w-0 items-center gap-3">
             <span aria-hidden="true" className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-navy text-sm font-bold text-white">{initials(profile?.full_name)}</span>
@@ -50,6 +53,10 @@ export default function AppFrame({ title, nav, actions, tools, children }) {
           <div className="flex flex-wrap items-center gap-2 px-4 py-2.5 lg:px-8">
             <button onClick={() => setOpen(true)} aria-label="Open menu" aria-expanded={open} aria-controls="app-menu"
               className="-ml-1 rounded-full p-2 hover:bg-navy/5 focus-visible:outline-2 focus-visible:outline-navy lg:hidden">
+              <Icon name="menu" />
+            </button>
+            <button onClick={fold} aria-label={folded ? 'Show menu' : 'Hide menu'} title={folded ? 'Show menu' : 'Hide menu'} aria-expanded={!folded} aria-controls="app-menu"
+              className="-ml-1 hidden rounded-full p-2 hover:bg-navy/5 focus-visible:outline-2 focus-visible:outline-navy lg:block">
               <Icon name="menu" />
             </button>
             <h1 className="min-w-0 truncate text-lg font-bold sm:text-xl">{title}</h1>

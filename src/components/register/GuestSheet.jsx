@@ -47,6 +47,18 @@ export default function GuestSheet({ pid }) {
   }, [rooms.data, guests.data])
   const list = useMemo(() => r.sortGuests(guests.data ?? []), [guests.data])
   const plan = useMemo(() => r.sheetChanges(list, drafts, added), [list, drafts, added])
+  // Room type follows the register: 2+ guests in a room make it PG (no choice); a guest alone, or booked ahead,
+  // picks PG or rented. Counted with the edits typed so far, so moving a guest updates both rooms at once.
+  const roomType = useMemo(() => {
+    const now = (x) => ({ ...x, ...(drafts[x.id] ?? {}) })
+    const rows = [...list.map((g) => [g.id, now(g)]), ...added.map((x) => [x.key, x])]
+    const heads = {}
+    for (const [, x] of rows) if (r.occupies(x) && !r.isUpcoming(x)) heads[x.room_no] = (heads[x.room_no] ?? 0) + 1
+    return Object.fromEntries(rows.map(([id, x]) => {
+      const n = heads[x.room_no] ?? 0
+      return [id, r.isUpcoming(x) || (r.occupies(x) && n === 1) ? 'choose' : n > 1 ? `pg:${n}` : 'none']
+    }))
+  }, [list, drafts, added])
   const dirty = plan.count > 0 || Object.keys(plan.errors).length > 0
 
   // leaving or reloading the tab with unsaved edits asks first
@@ -135,11 +147,11 @@ export default function GuestSheet({ pid }) {
             </thead>
             <tbody>
               {shown.map((g, i) => (
-                <SheetRow key={g.id} id={g.id} n={i + 1} upcoming={r.isUpcoming(g)} saved={g} draft={drafts[g.id]}
+                <SheetRow key={g.id} id={g.id} n={i + 1} upcoming={r.isUpcoming(g)} saved={g} draft={drafts[g.id]} type={roomType[g.id]}
                   errors={showErrors ? plan.errors : null} roomOpts={roomOpts} onEdit={edit} />
               ))}
               {added.map((x, i) => (
-                <SheetRow key={x.key} id={x.key} n={shown.length + i + 1} isNew draft={x}
+                <SheetRow key={x.key} id={x.key} n={shown.length + i + 1} isNew draft={x} type={roomType[x.key]}
                   errors={showErrors ? plan.errors : null} roomOpts={roomOpts} onEdit={editNew} onDrop={dropNew} />
               ))}
             </tbody>
@@ -162,7 +174,7 @@ export default function GuestSheet({ pid }) {
 
 // One guest. Memoised: typing in one row re-renders only that row.
 // saved: the row as loaded (none for a new row); draft: what was typed, by field
-const SheetRow = memo(function SheetRow({ id, n, upcoming, isNew, saved = NONE, draft = NONE, errors, roomOpts, onEdit, onDrop }) {
+const SheetRow = memo(function SheetRow({ id, n, upcoming, isNew, saved = NONE, draft = NONE, type, errors, roomOpts, onEdit, onDrop }) {
   const val = (k) => (k in draft ? String(draft[k] ?? '') : r.sheetText(saved[k]))
   const name = val('name') || (isNew ? 'new row' : 'unnamed entry')
   return (
@@ -181,7 +193,10 @@ const SheetRow = memo(function SheetRow({ id, n, upcoming, isNew, saved = NONE, 
         const label = `${c.label}, ${name}`
         const cls = `block w-full min-w-0 bg-transparent px-2 py-1.5 text-sm text-navy focus:outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-navy`
         let input
-        if (isNew && c.oldOnly) input = <span className="block px-2 py-1.5 text-xs text-slate-500">After saving</span>
+        if (c.k === 'room_type' && type !== 'choose') {
+          const n = Number(String(type).split(':')[1]) || 0
+          input = <span className="block px-2 py-1.5" title="Rooms with 2 or more guests are always PG">{n ? <Badge tone="navy">PG · {n} people</Badge> : '—'}</span>
+        } else if (isNew && c.oldOnly) input = <span className="block px-2 py-1.5 text-xs text-slate-500">After saving</span>
         else if (c.options) {
           const opts = c.k === 'room_no' ? roomOpts : c.options
           // a stored value missing from the list (an old room number) still shows

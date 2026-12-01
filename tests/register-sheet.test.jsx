@@ -10,6 +10,7 @@ import { asRole, setAuth } from './helpers/authMock.js'
 import { db, opArgs, queryFor, resetMock, supabase } from './helpers/supabaseMock.js'
 import GuestSheet from '../src/components/register/GuestSheet'
 import GuestRegister from '../src/components/register/GuestRegister'
+import AppFrame from '../src/components/dashboard/AppFrame'
 import { sheetChanges, sheetError } from '../src/services/register'
 
 const guest = (id, room_no, name, extra = {}) => ({
@@ -106,5 +107,37 @@ describe('sheet editor', () => {
     asRole('manager')
     render(<MemoryRouter initialEntries={['/staff/manager/register']}><GuestRegister /></MemoryRouter>)
     expect(await screen.findByRole('link', { name: 'Edit as sheet' })).toHaveAttribute('href', '/admin/register/sheet?wing=P1')
+  })
+})
+
+describe('room type in the sheet follows the register', () => {
+  it('shows PG for rooms with 2+ guests and a choice for a guest alone, updating as rooms are edited', async () => {
+    const user = userEvent.setup()
+    db.tables.register_guests = { data: [...GUESTS, guest(3, '101', 'Amit Rao')], error: null }
+    show(<GuestSheet pid="P1" />)
+    await screen.findByRole('textbox', { name: 'Guest name, Amit Rao' })
+    expect(screen.getAllByText('PG · 2 people')).toHaveLength(2)
+    expect(screen.queryByRole('combobox', { name: 'Room type, Rahul Sinha' })).not.toBeInTheDocument()
+    expect(screen.getByRole('combobox', { name: 'Room type, Neha Joshi' })).toHaveValue('rented')
+    // moving Amit to 102 makes Neha's room PG and leaves Rahul alone
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Room, Amit Rao' }), '102')
+    expect(screen.getByRole('combobox', { name: 'Room type, Rahul Sinha' })).toBeInTheDocument()
+    expect(screen.queryByRole('combobox', { name: 'Room type, Neha Joshi' })).not.toBeInTheDocument()
+  })
+})
+
+describe('sidebar on PC', () => {
+  it('folds away and comes back, remembered on the device', async () => {
+    const user = userEvent.setup()
+    localStorage.clear()
+    asRole('manager')
+    render(<MemoryRouter><AppFrame title="T" nav={() => <p>Menu items</p>}>Body</AppFrame></MemoryRouter>)
+    const menu = screen.getByRole('complementary', { name: 'Menu' })
+    expect(menu.className).not.toContain('lg:hidden')
+    await user.click(screen.getByRole('button', { name: 'Hide menu' }))
+    expect(menu.className).toContain('lg:hidden')
+    expect(localStorage.getItem('yolo.menu.folded')).toBe('1')
+    await user.click(screen.getByRole('button', { name: 'Show menu' }))
+    expect(menu.className).not.toContain('lg:hidden')
   })
 })
