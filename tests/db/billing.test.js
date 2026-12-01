@@ -216,3 +216,26 @@ describe('check-in and monthly invoices', () => {
     expect(r.refund === 0 || r.payable === 0).toBe(true)
   })
 })
+
+describe('check-out on the first day of a rent period', () => {
+  // that period is wholly unused: its bill is voided and what was paid on it becomes credit, counted once
+  it('voids the bill starting that day instead of failing, and credits the payment once', async () => {
+    const t = await makeUser(db, 'customer', 'Kiran')
+    await as(db, t, ({ q }) => q('select public.save_my_tenant_profile($1)', [emergency]))
+    await as(db, manager, ({ q }) => q("select public.bulk_create_rooms('P1', 8, 801, 1, 1, 'monthly-pg', 'single', 'AC', 6000)"))
+    const [bed] = await bedsOf('p1-a-801')
+    const start = monthStart(-1)
+    const { id } = await as(db, manager, ({ one }) => one('select public.check_in_tenant($1) id', [{
+      customer_id: t, bed_ids: [bed.id], check_in: start, rent: 6000, deposit: 0, notice_period_days: 0 }]))
+    const bill = (await db.query("select * from public.bills where booking_id = $1 and kind = 'rent' order by period_start limit 1", [id])).rows[0]
+    expect(bill.period_start.toISOString().slice(0, 10)).toBe(start)
+    await db.query('update public.bills set amount_paid = 2000 where id = $1', [bill.id])
+    const { q: quote } = await as(db, manager, ({ one }) => one('select public.checkout_quote($1, $2) q', [id, start]))
+    expect(quote.unused_rent_credit).toBe(0)
+    expect(quote.future_paid_credit).toBe(2000)
+    await as(db, manager, ({ q }) => q("select public.check_out_tenant($1, $2, '[]', 'upi', 'RF9')", [id, start]))
+    expect((await db.query('select status from public.bills where id = $1', [bill.id])).rows[0].status).toBe('void')
+    expect((await db.query('select status from public.bookings where id = $1', [id])).rows[0].status).toBe('completed')
+  })
+})
+
