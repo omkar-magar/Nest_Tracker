@@ -14,13 +14,16 @@ export const STATUS_TONE = { paid: 'green', pending: 'red', partially_paid: 'amb
 export const StatusPill = ({ value }) => <Badge tone={STATUS_TONE[value] ?? 'gray'}>{r.STATUS_TEXT[value] ?? 'Not updated'}</Badge>
 
 export const spaceOpts = [['', 'Not set'], ...r.SPACES.map((x) => [x, r.SPACE_TEXT[x]])]
-export function guestFields(roomNos) {
+export const TYPE_OPTS = [['rented', 'Rented (whole room)'], ['pg', 'PG (shared room)']]
+// upcoming: the guest checks in after today, so they are often alone in the room for now and the type is asked
+export function guestFields(roomNos, { upcoming = false } = {}) {
   return [
     roomNos.length ? { key: 'room_no', label: 'Room', type: 'select', required: true, options: roomNos.map((n) => [n, n]) }
       : { key: 'room_no', label: 'Room', required: true },
     { key: 'name', label: 'Guest name' },
     { key: 'contact', label: 'Contact (10 digits)', type: 'tel' },
     { key: 'space', label: 'Space', type: 'select', options: spaceOpts, help: 'Hall or bedroom = PG bed; whole flat = rented' },
+    ...(upcoming ? [{ key: 'room_type', label: 'Room type', type: 'select', options: TYPE_OPTS, help: 'Booked ahead: how the room will be let when they arrive' }] : []),
     { key: 'rent', label: 'Rent (₹)', type: 'number', min: 0 },
     { key: 'rent_paid', label: 'Rent paid (₹)', type: 'number', min: 0, help: 'Advance or token counts. Fills the status for you' },
     { key: 'rent_status', label: 'Rent status', type: 'select', required: true, options: statusOpts },
@@ -44,7 +47,7 @@ export function AddGuestModal({ pid, roomNos, room, after, prefill, onClose, onD
   return (
     <Modal title="Add guest" onClose={onClose}>
       <form onSubmit={submit} className="space-y-4">
-        <FormFields fields={guestFields(roomNos)} value={v} onChange={setV} />
+        <FormFields fields={guestFields(roomNos, { upcoming: Boolean(v.name?.trim()) && (v.check_in || '') > ymd() })} value={v} onChange={setV} />
         <ActionMsg action={a} />
         <Button type="submit" disabled={a.busy} className="w-full">{a.busy ? 'Saving…' : 'Save guest'}</Button>
       </form>
@@ -58,6 +61,8 @@ export function CheckoutModal({ guest, onClose, onDone }) {
   const [note, setNote] = useState('')
   const a = useAction()
   const named = r.occupies(guest)
+  const cancel = r.isUpcoming(guest)
+  if (cancel) return <CancelBookingModal guest={guest} onClose={onClose} onDone={onDone} />
   return (
     <Modal title={named ? `Check out ${guest.name}` : 'Remove empty entry'} onClose={onClose}>
       {named ? (
@@ -75,6 +80,24 @@ export function CheckoutModal({ guest, onClose, onDone }) {
           <Button variant="danger" disabled={a.busy} onClick={async () => (await a.run(() => r.removeEntry(guest.id))) && onDone()}>Remove entry</Button>
         </div>
       )}
+    </Modal>
+  )
+}
+
+// a booked-ahead guest who won't come: kept under Past guests (checked out on their check-in date) with what happened
+// to the advance, so the money stays on record
+function CancelBookingModal({ guest, onClose, onDone }) {
+  const [note, setNote] = useState('')
+  const a = useAction()
+  const advance = r.advancePaid(guest)
+  return (
+    <Modal title={`Cancel booking: ${guest.name}`} onClose={onClose}>
+      <form className="space-y-4" onSubmit={async (e) => { e.preventDefault(); if (await a.run(() => r.cancelBooking(guest, note))) onDone() }}>
+        <p className="text-sm text-slate-600">Room {guest.room_no} · was arriving {formatDate(guest.check_in)} · advance received {rupees(advance)}. The booking moves to Past guests with your note.</p>
+        <Field label="What happened to the advance? *"><input required className={inputCls} value={note} placeholder={advance ? 'e.g. refunded in full, kept as cancellation fee' : 'e.g. changed plans, no advance taken'} onChange={(e) => setNote(e.target.value)} /></Field>
+        <ActionMsg action={a} />
+        <Button type="submit" variant="danger" disabled={a.busy || !note.trim()} className="w-full">{a.busy ? 'Saving…' : 'Cancel booking'}</Button>
+      </form>
     </Modal>
   )
 }

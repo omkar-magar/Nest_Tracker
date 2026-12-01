@@ -7,11 +7,12 @@ import { Badge, Button, Card, Empty, ErrorBox, Notice, Stat, TableSkeleton, inpu
 import * as r from '../../services/register'
 import { download } from '../../services/exporters'
 import ExportDialog from '../manage/ExportDialog'
-import { monthLabel, registerReport } from '../../services/registerReport'
+import { ADVANCE_TONE, advanceState, monthLabel, registerReport } from '../../services/registerReport'
 import { ymd } from '../../services/pg'
 import { formatDate, rupees } from '../../services/format'
 import ExtendStay from './ExtendStay'
-import { AddGuestModal, ChangesModal, CheckoutModal, History, PastGuests, StatusPill, Tools, spaceOpts } from './RegisterPanels'
+import { AddGuestModal, ChangesModal, CheckoutModal, History, PastGuests, StatusPill, TYPE_OPTS, Tools, spaceOpts } from './RegisterPanels'
+import DataTable from '../manage/DataTable'
 import NewRegistrations from './NewRegistrations'
 import RegisterNotes from './RegisterNotes'
 
@@ -91,14 +92,16 @@ function Register({ pid, canEdit }) {
   if (!list || rooms.loading) return <TableSkeleton />
 
   const reload = () => guests.reload()
-  const tabs = [['current', 'Current guests'], ...(canEdit ? [['notes', 'Notes'], ['new', 'New registrations']] : []), ['past', 'Past guests'], ...(canEdit ? [['history', 'Change history'], ['tools', 'Import and AI link']] : [])]
+  const upcoming = list.filter((g) => r.isUpcoming(g)).length
+  const tabs = [['current', 'Current guests'], ['upcoming', `Upcoming stays${upcoming ? ` (${upcoming})` : ''}`], ...(canEdit ? [['notes', 'Notes'], ['new', 'New registrations']] : []), ['past', 'Past guests'], ...(canEdit ? [['history', 'Change history'], ['tools', 'Import and AI link']] : [])]
   return (
     <div>
       {pending && !canEdit && <div className="mb-4"><Notice tone="warn">Only the owner or a manager can apply changes from a link.</Notice></div>}
       {notice && <p role="status" className="mb-3 text-sm text-green-800">{notice}</p>}
       <Tabs label="Guest register" tabs={tabs} tab={tab} onTab={setTab} />
       {tab === 'new' && canEdit && <NewRegistrations pid={pid} onApproved={() => { reload(); setTab('current') }} />}
-      {tab === 'current' && <Current pid={pid} list={list} setList={setList} rooms={rooms.data} roomNos={roomNos} canEdit={canEdit} reload={reload} />}
+      {tab === 'current' && <Current pid={pid} list={list} setList={setList} rooms={rooms.data} roomNos={roomNos} canEdit={canEdit} reload={reload} onUpcoming={() => setTab('upcoming')} />}
+      {tab === 'upcoming' && <Upcoming list={list} setList={setList} rooms={rooms.data} roomNos={roomNos} canEdit={canEdit} />}
       {tab === 'notes' && canEdit && <RegisterNotes pid={pid} roomNos={roomNos} onGuestAdded={reload} />}
       {tab === 'past' && <PastGuests pid={pid} canEdit={canEdit} onChanged={reload} />}
       {tab === 'history' && <History pid={pid} onChanged={reload} />}
@@ -110,7 +113,7 @@ function Register({ pid, canEdit }) {
 }
 
 
-function Current({ pid, list, setList, rooms, roomNos, canEdit, reload }) {
+function Current({ pid, list, setList, rooms, roomNos, canEdit, reload, onUpcoming }) {
   const [edit, setEdit] = useState(false)
   const location = useLocation()
   const [q, setQ] = useState(() => new URLSearchParams(location.search).get('q') ?? '')
@@ -129,7 +132,10 @@ function Current({ pid, list, setList, rooms, roomNos, canEdit, reload }) {
   const setView = (v) => { setViewState(v); try { localStorage.setItem('yolo.register.view', v) } catch { /* private mode */ } }
   const a = useAction()
 
-  const sorted = r.sortGuests(list)
+  // booked-ahead guests (check-in after today) live on the Upcoming stays tab and don't count here
+  const everyone = r.sortGuests(list)
+  const sorted = everyone.filter((g) => !r.isUpcoming(g))
+  const upcoming = everyone.length - sorted.length
   const sum = r.roomSummary(sorted, rooms)
   const filtering = q.trim() || rentF || depF || soon
   const needle = q.trim().toLowerCase()
@@ -151,7 +157,7 @@ function Current({ pid, list, setList, rooms, roomNos, canEdit, reload }) {
     setPast(null)
     r.loadPastGuests(pid).then(setPast, (e) => { setExporting(false); a.run(async () => { throw e }) })
   }
-  const report = exporting && past ? registerReport({ guests: sorted, past, rooms, month }) : null
+  const report = exporting && past ? registerReport({ guests: everyone, past, rooms, month }) : null
   const backup = () => a.run(async () => {
     const [past, history] = await Promise.all([r.loadPastGuests(pid), r.loadRegisterHistory(pid)])
     const blob = new Blob([JSON.stringify({ exported_at: new Date().toISOString(), property_id: pid, guests: sorted, past_guests: past, history }, null, 1)], { type: 'application/json' })
@@ -168,6 +174,13 @@ function Current({ pid, list, setList, rooms, roomNos, canEdit, reload }) {
         <Stat label="Rented rooms" value={sum.rentedRooms} hint="1 person each" />
         <Stat label="Empty rooms" value={sum.emptyRooms} />
       </div>
+
+      {upcoming > 0 && (
+        <p className="mt-3 text-sm text-slate-600">
+          {upcoming} booked-ahead {upcoming === 1 ? 'guest is' : 'guests are'} not counted here until their check-in date.{' '}
+          <button type="button" className="font-semibold text-navy underline focus-visible:outline-2 focus-visible:outline-navy" onClick={onUpcoming}>See upcoming stays</button>
+        </p>
+      )}
 
       <div className="mt-4 flex flex-wrap gap-2">
         {canEdit && <Button variant="sun" onClick={() => setAdding({})}>+ Add guest</Button>}
@@ -322,6 +335,75 @@ const STATUS_OPTS = r.STATUSES.map((s) => [s, r.STATUS_TEXT[s]])
 // " (paid ₹1,000)" when only part of it is in
 const paidText = (amount, paid) => (paid != null && amount != null && paid < amount ? ` (paid ${rupees(paid)})` : '')
 
+// Guests booked ahead: not in a room yet, so they don't make it PG or occupied and owe no rent until check-in day,
+// when they move to Current guests by themselves. Shows what each has paid in advance.
+const ADVANCE_BADGE = { Full: 'green', Part: 'amber', None: 'red' }
+const daysUntil = (d, today) => r.nightsBetween(today, d)
+
+function Upcoming({ list, setList, rooms, roomNos, canEdit }) {
+  const [details, setDetails] = useState(null)
+  const [cancelling, setCancelling] = useState(null)
+  const closeDetails = useCallback(() => setDetails(null), [])
+  const today = ymd()
+  const all = r.sortGuests(list)
+  const up = all.filter((g) => r.isUpcoming(g, today))
+    .sort((a, b) => a.check_in.localeCompare(b.check_in) || String(a.room_no).localeCompare(String(b.room_no), 'en', { numeric: true }))
+  // each booked room as it stands today
+  const now = r.roomSummary(all.filter((g) => !r.isUpcoming(g, today)), rooms)
+  const roomNow = (no) => now.rooms.find((x) => x.room_no === no)
+  const advance = up.reduce((s, g) => s + r.advancePaid(g), 0)
+  const toCollect = up.reduce((s, g) => s + Math.max((Number(g.rent) || 0) + (Number(g.deposit) || 0) - r.advancePaid(g), 0), 0)
+  const week = up.filter((g) => daysUntil(g.check_in, today) <= 7).length
+  const saved = (g) => setList((l) => l.map((x) => (x.id === g.id ? { ...x, ...g } : x)))
+  const open = details !== null ? list.find((x) => x.id === details) : null
+
+  return (
+    <div>
+      <p className="text-sm text-slate-600">Guests booked ahead. They are not counted in rooms, PG / rented or rent until their check-in date, then they move to Current guests by themselves.</p>
+      <div className="mt-4 grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4" aria-live="polite">
+        <Stat label="Upcoming stays" value={up.length} />
+        <Stat label="Arriving in 7 days" value={week} />
+        <Stat label="Advance received" value={rupees(advance)} hint="Rent and deposit paid so far" />
+        <Stat label="Still to collect" value={rupees(toCollect)} hint="Rent + deposit minus advance" />
+      </div>
+      <div className="mt-5">
+        {up.length === 0 ? <Empty title="No upcoming stays">A guest added with a check-in date after today shows here until they arrive.</Empty> : (
+          <DataTable title="Upcoming stays" rows={up} onRowClick={(g) => setDetails(g.id)} columns={[
+            { key: 'check_in', label: 'Arrives', value: (g) => g.check_in, render: (g) => {
+              const n = daysUntil(g.check_in, today)
+              return <span className="whitespace-nowrap">{formatDate(g.check_in)}<span className="block text-xs text-slate-600">{n === 1 ? 'tomorrow' : `in ${n} days`}</span></span>
+            } },
+            { key: 'room_no', label: 'Room', render: (g) => {
+              const x = roomNow(g.room_no)
+              return <span className="whitespace-nowrap font-semibold">{g.room_no}<span className="block text-xs font-normal text-slate-600">{!x || x.kind === 'empty' ? 'Empty now' : `${r.KIND_TEXT[x.kind]} now · ${people(x.people)}`}</span></span>
+            } },
+            { key: 'name', label: 'Guest', render: (g) => (
+              <button type="button" aria-haspopup="dialog" onClick={() => setDetails(g.id)} className="text-left font-medium underline decoration-navy/30 underline-offset-4 hover:decoration-navy focus-visible:outline-2 focus-visible:outline-navy">
+                {g.name}{g.space && <span className="block text-xs font-normal text-slate-600">{r.SPACE_TEXT[g.space]}</span>}
+              </button>
+            ) },
+            { key: 'contact', label: 'Contact', render: (g) => (g.contact ? <a href={`tel:${g.contact}`} className="whitespace-nowrap underline focus-visible:outline-2 focus-visible:outline-navy">{g.contact}</a> : '—') },
+            { key: 'room_type', label: 'Room type', value: (g) => r.KIND_TEXT[g.room_type ?? 'rented'], render: (g) => <Badge tone={KIND_TONE[g.room_type ?? 'rented']}>{r.KIND_TEXT[g.room_type ?? 'rented']}</Badge> },
+            { key: 'expected_checkout', label: 'Stay until', render: (g) => (g.expected_checkout ? formatDate(g.expected_checkout) : '—') },
+            { key: 'rent', label: 'Rent (₹)', render: (g) => money(g.rent) },
+            { key: 'deposit', label: 'Deposit (₹)', render: (g) => money(g.deposit) },
+            { key: 'advance', label: 'Advance paid (₹)', money: true, value: (g) => r.advancePaid(g), render: (g) => {
+              const a = r.advancePaid(g)
+              const parts = [g.rent_paid > 0 && `rent ${rupees(g.rent_paid)}`, g.deposit_paid > 0 && `deposit ${rupees(g.deposit_paid)}`].filter(Boolean)
+              return <span className="whitespace-nowrap font-semibold">{rupees(a)}{parts.length > 0 && <span className="block text-xs font-normal text-slate-600">{parts.join(' · ')}</span>}</span>
+            } },
+            { key: 'advance_state', label: 'Advance status', value: advanceState, tone: (v) => ADVANCE_TONE[v], render: (g) => <Badge tone={ADVANCE_BADGE[advanceState(g)]}>{advanceState(g)}</Badge> },
+            { key: 'notes', label: 'Notes', className: 'max-w-[16rem] text-xs text-slate-600' },
+          ]} />
+        )}
+      </div>
+      {open && !cancelling && <GuestDetails g={open} room={roomNow(open.room_no)} canEdit={canEdit} roomNos={roomNos} onSaved={saved} onClose={closeDetails} onCheckout={setCancelling} />}
+      {cancelling && <CheckoutModal guest={cancelling} onClose={() => setCancelling(null)}
+        onDone={() => { setList((l) => l.filter((x) => x.id !== cancelling.id)); setCancelling(null); setDetails(null) }} />}
+    </div>
+  )
+}
+
 function GuestTable({ rooms, onDetails }) {
   let sr = 0
   if (!rooms.length) return <div className="mt-6"><Empty title="No guests match" /></div>
@@ -384,12 +466,12 @@ function GuestTable({ rooms, onDetails }) {
 
 // Popup with one guest's full entry. Owner / manager edit in place (each field saves when you leave it).
 // Room type: a guest alone in the room picks PG or rented; with 2 or more guests the room is PG, no choice.
-const TYPE_OPTS = [['rented', 'Rented (whole room)'], ['pg', 'PG (shared room)']]
 function GuestDetails({ g, room, canEdit, roomNos, onSaved, onCheckout, onClose }) {
   const [extending, setExtending] = useState(false)
   const date = (v) => (v ? formatDate(v) : '—')
-  const alone = r.occupies(g) && room?.people === 1
-  const typeText = !room || room.kind === 'empty' ? '—' : room.kind === 'pg' ? `PG · ${people(room.people)}` : 'Rented'
+  const upcoming = r.isUpcoming(g)
+  const alone = upcoming || (r.occupies(g) && room?.people === 1)
+  const typeText = upcoming ? r.KIND_TEXT[g.room_type ?? 'rented'] : !room || room.kind === 'empty' ? '—' : room.kind === 'pg' ? `PG · ${people(room.people)}` : 'Rented'
   return (
     <Modal title={g.name ? `Guest details: ${g.name}` : 'Guest details'} onClose={onClose} wide>
       {canEdit ? (
@@ -421,8 +503,8 @@ function GuestDetails({ g, room, canEdit, roomNos, onSaved, onCheckout, onClose 
           <div className="mt-5 flex flex-wrap items-center justify-between gap-2">
             <p className="text-xs text-slate-600">Changes save as you leave each field. Statuses follow the amounts paid.</p>
             <div className="flex flex-wrap gap-2">
-              {r.occupies(g) && <Button variant="outline" onClick={() => setExtending(true)}>Extend stay</Button>}
-              <Button variant="danger" onClick={() => onCheckout(g)}>{r.occupies(g) ? 'Check out' : 'Remove'}</Button>
+              {r.occupies(g) && !r.isUpcoming(g) && <Button variant="outline" onClick={() => setExtending(true)}>Extend stay</Button>}
+              <Button variant="danger" onClick={() => onCheckout(g)}>{r.isUpcoming(g) ? 'Cancel booking' : r.occupies(g) ? 'Check out' : 'Remove'}</Button>
               <Button variant="outline" onClick={onClose}>Done</Button>
             </div>
           </div>

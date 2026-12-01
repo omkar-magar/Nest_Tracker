@@ -57,12 +57,17 @@ export const saveGuestField = async (id, key, value) => {
 }
 export const checkoutGuest = (id, date, note) => rpc('register_checkout', { p_id: id, p_date: date, p_note: note || '' })
 export const returnGuest = (id) => rpc('register_return', { p_id: id })
+// a booked-ahead guest who won't come: closed on their check-in date (check-out can't be earlier) with this note
+export const CANCELLED_NOTE = 'Booking cancelled'
+export const cancelBooking = (g, note) => checkoutGuest(g.id, g.check_in, `${CANCELLED_NOTE}: ${String(note ?? '').trim()}`)
+export const isCancelledBooking = (g) => String(g.checkout_note ?? '').startsWith(CANCELLED_NOTE)
 export const removeEntry = (id) => deleteRow('register_guests', id)
 export const restoreHistory = (id) => rpc('register_restore', { p_history: id })
 
 // Staying guests of one wing or, with no pid, every wing the login may see; for the bed board and reports
+// guests in the building today: booked-ahead stays (check-in after today) are left out
 export const loadStayingGuests = (pid) => rows('register_guests', 'id, property_id, room_no, name, rent, rent_status, expected_checkout',
-  (q) => (pid ? q.eq('property_id', pid) : q).is('checked_out_on', null).order('sort_order').limit(2000))
+  (q) => (pid ? q.eq('property_id', pid) : q).is('checked_out_on', null).or(`check_in.is.null,check_in.lte.${ymd()}`).order('sort_order').limit(2000))
 // staying guests whose name, contact or room contains `text` (header search); characters PostgREST's or() treats
 // as syntax are dropped
 export function searchGuests(text, pid) {
@@ -166,6 +171,8 @@ export function clean(set) {
 
 // ---------------------------------------------------------------- rooms: 2+ guests make a PG room; a guest alone is PG or rented by their room_type
 export const occupies = (g) => Boolean(String(g.name ?? '').trim())
+// booked ahead: a named guest whose check-in is after today. Kept off the current list and the room counts until that day.
+export const isUpcoming = (g, today = ymd()) => occupies(g) && Boolean(g.check_in) && g.check_in > today
 export const roomKind = (people, alone) => (people === 0 ? 'empty' : people === 1 && alone?.room_type !== 'pg' ? 'rented' : 'pg')
 export const KIND_TEXT = { empty: 'Empty', rented: 'Rented', pg: 'PG' }
 const byRoomNo = (a, b) => String(a).localeCompare(String(b), 'en', { numeric: true })
@@ -197,6 +204,11 @@ export function roomSummary(guests, rooms = []) {
     depositDue: guests.filter(occupies).reduce((s, g) => s + amountDue(g.deposit, g.deposit_paid, g.deposit_status), 0),
   }
 }
+
+// rupees received: the amount paid, else the whole amount when marked paid
+export const amountPaid = (amount, paid, status) => (paid !== null && paid !== undefined ? Number(paid) || 0 : status === 'paid' ? Number(amount) || 0 : 0)
+// advance from a booked-ahead guest: rent and deposit received so far
+export const advancePaid = (g) => amountPaid(g.rent, g.rent_paid, g.rent_status) + amountPaid(g.deposit, g.deposit_paid, g.deposit_status)
 
 // rupees still owed: amount minus paid; without an amount paid only a "pending" status counts (part payments are unknown)
 export const amountDue = (amount, paid, status) => {

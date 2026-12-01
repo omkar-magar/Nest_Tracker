@@ -19,8 +19,8 @@ describe('guest register month report', () => {
   const names = (sheet) => sheet.rows.map((x) => x.name)
 
   it('splits the month into new monthly guests, short stays and check-outs', () => {
-    const { sheets, subtitle } = registerReport({ guests, past, rooms, month: '2026-12' })
-    expect(sheets.map((s) => s.name)).toEqual(['Summary', 'Current guests', 'New this month', 'Short stays this month', 'Checked out this month'])
+    const { sheets, subtitle } = registerReport({ guests, past, rooms, month: '2026-12', today: '2026-12-10' })
+    expect(sheets.map((s) => s.name)).toEqual(['Summary', 'Current guests', 'New this month', 'Short stays this month', 'Checked out this month', 'Upcoming stays'])
     expect(names(sheets[1])).toEqual(['Monthly Old', 'Monthly New', 'Daily Guest'])
     expect(names(sheets[2])).toEqual(['Monthly New'])
     // a short stay that started last month but ended this month counts too
@@ -30,7 +30,7 @@ describe('guest register month report', () => {
   })
 
   it('works out the money in the summary from amounts and statuses', () => {
-    const [summary] = registerReport({ guests, past, rooms, month: '2026-12' }).sheets
+    const [summary] = registerReport({ guests, past, rooms, month: '2026-12', today: '2026-12-10' }).sheets
     const v = Object.fromEntries(summary.rows.map((x) => [x.item, x.value]))
     expect(v['Guests staying now']).toBe(3)
     expect(v['Monthly rent expected (staying now)']).toBe('₹11,000')
@@ -40,7 +40,7 @@ describe('guest register month report', () => {
   })
 
   it('looks back at another month', () => {
-    const { sheets } = registerReport({ guests, past, rooms, month: '2026-11' })
+    const { sheets } = registerReport({ guests, past, rooms, month: '2026-11', today: '2026-12-10' })
     expect(names(sheets[3])).toEqual(['Short In Nov', 'Short Over New Year'])
     expect(names(sheets[4])).toEqual(['Short In Nov'])
     expect(isShortStay(g({ check_in: '2026-11-01', expected_checkout: '2027-05-01' }))).toBe(false)
@@ -55,5 +55,19 @@ describe('guest register month report', () => {
     const text = new TextDecoder().decode(new Uint8Array(await blob.arrayBuffer()))
     expect(text).toContain('<sheet name="Summary" sheetId="1" r:id="rId1"/><sheet name="Checked out this month" sheetId="2" r:id="rId2"/>')
     expect(text).toContain('xl/worksheets/sheet2.xml')
+  })
+
+  it('puts booked-ahead guests on their own sheet with the advance and leaves cancelled bookings out', () => {
+    const later = g({ id: 7, name: 'Booked Ahead', room_no: 'B-106', check_in: '2026-12-20', rent: 6000, deposit: 6000, rent_paid: 3000 })
+    const cancelled = g({ id: 8, name: 'Never Came', room_no: 'B-105', check_in: '2026-12-04', checked_out_on: '2026-12-04', checkout_note: 'Booking cancelled: refunded' })
+    const { sheets } = registerReport({ guests: [...guests, later], past: [...past, cancelled], rooms, month: '2026-12', today: '2026-12-10' })
+    expect(names(sheets[1])).not.toContain('Booked Ahead')
+    expect(names(sheets[5])).toEqual(['Booked Ahead'])
+    expect(sheets[5].columns.find((c) => c.key === 'advance').value(later)).toBe(3000)
+    expect(sheets[5].columns.find((c) => c.key === 'advance_state').value(later)).toBe('Part')
+    expect(names(sheets[4])).not.toContain('Never Came')
+    const v = Object.fromEntries(sheets[0].rows.map((x) => [x.item, x.value]))
+    expect(v['Guests staying now']).toBe(3)
+    expect(v['Advance received for upcoming stays']).toBe('₹3,000')
   })
 })

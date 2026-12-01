@@ -110,4 +110,15 @@ describe('room type of a guest alone', () => {
   it('only takes pg or rented', async () => {
     await expect(db.query("update public.register_guests set room_type = 'flat' where name = 'Neha'")).rejects.toThrow(/check/)
   })
+
+  it('leaves guests booked ahead out until their check-in date', async () => {
+    const before = (await summary(owner, 'P1')).totals
+    await add('P1', [{ op: 'add', set: { room_no: aRooms[2], name: 'Later', rent: 9000, rent_status: 'pending', check_in: inDays(5), expected_checkout: inDays(6), room_type: 'pg' } }])
+    // the add form sets room type for a booked-ahead guest
+    expect((await db.query("select room_type from public.register_guests where name = 'Later'")).rows[0].room_type).toBe('pg')
+    const s = await summary(owner, 'P1')
+    expect(s.totals).toMatchObject({ guests: before.guests, rooms_occupied: before.rooms_occupied, empty_rooms: before.empty_rooms, rent_roll: before.rent_roll })
+    expect(s.leaving.map((x) => x.name)).not.toContain('Later')
+    expect(s.rent_pending.map((x) => x.name)).not.toContain('Later')
+  })
 })

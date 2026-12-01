@@ -407,3 +407,77 @@ describe('notes tab', () => {
     expect(() => r.cleanNote({ title: 'X', contact: '123' })).toThrow(/10 digits/)
   })
 })
+
+describe('upcoming stays (booked ahead)', () => {
+  const inDays = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return ymd(d) }
+  const future = (extra = {}) => guest(7, '103', 'Future Guest', { check_in: inDays(10), rent: 6000, deposit: 6000, rent_paid: 2000, deposit_paid: 0, ...extra })
+
+  it('knows a booked-ahead guest and their advance', () => {
+    expect(r.isUpcoming(future())).toBe(true)
+    expect(r.isUpcoming(guest(8, '103', 'Today', { check_in: ymd() }))).toBe(false)
+    expect(r.isUpcoming(guest(9, '103', '', { check_in: inDays(3) }))).toBe(false)
+    expect(r.advancePaid(future())).toBe(2000)
+    expect(r.advancePaid(future({ rent_paid: null, rent_status: 'paid', deposit_paid: 1500 }))).toBe(7500)
+  })
+
+  it('keeps them off the current list and room counts and lists them with the advance', async () => {
+    asRole('manager')
+    db.tables.register_guests = { data: [...GUESTS, future(), guest(8, '102', 'Second Later', { check_in: inDays(3) })], error: null }
+    const user = userEvent.setup()
+    show(<GuestRegister />)
+    // room 102 stays rented (Neha alone) and 103 empty: the future guests don't count yet
+    expect(await screen.findByText('Rooms occupied')).toBeInTheDocument()
+    expect(screen.getByText('Rooms occupied').nextSibling).toHaveTextContent('2/3')
+    expect(screen.queryByText('Future Guest')).not.toBeInTheDocument()
+    expect(screen.getByText(/2 booked-ahead guests are not counted here/)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'See upcoming stays' }))
+    expect(screen.getByRole('tab', { name: 'Upcoming stays (2)', selected: true })).toBeInTheDocument()
+    expect(screen.getByText('Advance received').nextSibling).toHaveTextContent('₹2,000')
+    expect(screen.getByText('Arriving in 7 days').nextSibling).toHaveTextContent('1')
+    const row = screen.getByText('Future Guest').closest('tr')
+    expect(within(row).getByText('Part')).toBeInTheDocument()
+    expect(within(row).getByText('Empty now')).toBeInTheDocument()
+    expect(within(screen.getByText('Second Later').closest('tr')).getByText('None')).toBeInTheDocument()
+  })
+
+  it('cancels a booking with a note about the advance instead of checking out', async () => {
+    asRole('manager')
+    db.tables.register_guests = { data: [...GUESTS, future()], error: null }
+    db.rpcs.register_checkout = { data: null, error: null }
+    const user = userEvent.setup()
+    show(<GuestRegister />)
+    await user.click(await screen.findByRole('tab', { name: 'Upcoming stays (1)' }))
+    await user.click(screen.getByRole('button', { name: /Future Guest/ }))
+    await user.click(within(screen.getByRole('dialog', { name: 'Guest details: Future Guest' })).getByRole('button', { name: 'Cancel booking' }))
+    const dialog = screen.getByRole('dialog', { name: 'Cancel booking: Future Guest' })
+    await user.type(within(dialog).getByLabelText('What happened to the advance? *'), 'refunded')
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel booking' }))
+    await waitFor(() => expect(supabase.rpc).toHaveBeenCalledWith('register_checkout', { p_id: 7, p_date: inDays(10), p_note: 'Booking cancelled: refunded' }))
+  })
+
+  it('lets the manager pick the room type for a booked-ahead guest', async () => {
+    asRole('manager')
+    db.tables.register_guests = { data: [...GUESTS, future({ room_type: 'pg' })], error: null }
+    const user = userEvent.setup()
+    show(<GuestRegister />)
+    await user.click(await screen.findByRole('tab', { name: 'Upcoming stays (1)' }))
+    expect(within(screen.getByText('Future Guest').closest('tr')).getByText('PG')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /Future Guest/ }))
+    // alone in an empty room today, yet the type can be set
+    expect(within(screen.getByRole('dialog', { name: 'Guest details: Future Guest' })).getByLabelText('Room type')).toHaveValue('pg')
+  })
+
+  it('asks for room type when adding a guest who checks in later', async () => {
+    asRole('manager')
+    const user = userEvent.setup()
+    show(<GuestRegister />)
+    await user.click(await screen.findByRole('button', { name: '+ Add guest' }))
+    const dialog = screen.getByRole('dialog', { name: 'Add guest' })
+    await user.type(within(dialog).getByLabelText(/Guest name/), 'Later Guest')
+    expect(within(dialog).queryByLabelText(/Room type/)).not.toBeInTheDocument()
+    const date = within(dialog).getByLabelText(/Check-in date/)
+    await user.clear(date)
+    await user.type(date, inDays(5))
+    expect(within(dialog).getByLabelText(/Room type/)).toBeInTheDocument()
+  })
+})
