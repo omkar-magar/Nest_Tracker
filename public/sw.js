@@ -4,7 +4,7 @@
 // Everything user-specific (Supabase auth, database, storage) is cross-origin, so it never passes through
 // a cache here. Nothing a signed-in user sees is stored, so a second person on the same device cannot read it.
 // Bump when photos are replaced under the same file name, so the old copies are dropped
-const VERSION = 'v3'
+const VERSION = 'v4'
 const SHELL = `yolo-shell-${VERSION}`
 const STATIC = `yolo-static-${VERSION}`
 

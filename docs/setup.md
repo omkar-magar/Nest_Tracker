@@ -50,7 +50,7 @@ Double booking: `book_room` locks the room row, and a unique index allows one ac
 
 The page's manifest link switches by URL area (`usePwaIdentity`). Install from the browser menu while on that area (Chrome: Install app; iOS: Share > Add to Home Screen). `/staff/` and `/admin/` open the dashboard if a session exists, else the matching login. Sessions persist in Supabase's local storage and refresh automatically.
 `public/sw.js` handles only same-origin GETs (app shell, hashed assets, images). Supabase traffic is cross-origin and never cached. It registers in production builds only (`npm run build && npm run preview`). HTTPS is required for install (localhost is exempt).
-Note: all three apps share one origin, so one browser holds one login. Icons are generated from `logo.png` (low resolution); supply a higher-res logo for sharper icons.
+Note: all three apps share one origin, so one browser holds one login. All app icons and the tab icon are the same mark as `public/images/logo.png`.
 
 ## 6. Images
 Admin room photos can use the `room-images` bucket; existing photos still come from `public/images/rooms/<room-id>.webp`.
