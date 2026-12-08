@@ -38,7 +38,7 @@ describe('manager coupons', () => {
   })
   it('writes a share message with the offer and the sign-up link', () => {
     expect(couponMessage({ code: 'WELCOME500', kind: 'flat', value: 500 }, { name: 'Asha', site: 'https://x.test' }))
-      .toBe('Hi Asha, here is an exclusive YOLO Nest offer: ₹500 off. Use code WELCOME500 when you pay for your registration. Register here: https://x.test/signup')
+      .toBe('Hi Asha, here is an exclusive Nest Tracker offer: ₹500 off. Use code WELCOME500 when you pay for your registration. Register here: https://x.test/signup')
   })
 })
 

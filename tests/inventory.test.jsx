@@ -15,7 +15,7 @@ const { default: Beds } = await import('../src/pages/manage/Beds')
 const { ScopeProvider } = await import('../src/components/manage/kit')
 const { inventoryLine, summarizeInventory } = await import('../src/services/inventory')
 
-const props = [{ id: 'P1', name: 'YOLO Nest A wing', wing: 'A' }, { id: 'P2', name: 'YOLO Nest B wing', wing: 'B' }]
+const props = [{ id: 'P1', name: 'Nest Tracker A wing', wing: 'A' }, { id: 'P2', name: 'Nest Tracker B wing', wing: 'B' }]
 const row = (room_no, item, qty) => ({ property_id: 'P1', room_no, item, qty })
 const stock = [
   row('102', 'mattress', 5), row('102', 'bed', 5), row('102', 'chair', 1),

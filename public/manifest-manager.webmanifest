@@ -1,8 +1,8 @@
 {
   "id": "/staff/manager",
-  "name": "YOLO Nest Manager",
-  "short_name": "YOLO Manager",
-  "description": "The property manager's day at YOLO Nest: beds, dues, arrivals, team and complaints.",
+  "name": "Nest Tracker Manager",
+  "short_name": "Nest Manager",
+  "description": "The property manager's day at Nest Tracker: beds, dues, arrivals, team and complaints.",
   "start_url": "/staff/manager/register",
   "scope": "/staff/manager",
   "display": "standalone",

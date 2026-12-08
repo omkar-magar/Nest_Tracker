@@ -11,7 +11,7 @@ export const removeCoupon = () => rpc('remove_registration_coupon')
 export const couponValue = (c) => (c.kind === 'flat' ? `${rupees(Number(c.value))} off` : `${Number(c.value)}% off`)
 export function couponMessage(c, { name, site = window.location.origin } = {}) {
   const extra = c.description && c.description !== couponValue(c) ? ` (${c.description})` : ''
-  return `${name ? `Hi ${name}, ` : ''}here is an exclusive YOLO Nest offer: ${couponValue(c)}${extra}.`
+  return `${name ? `Hi ${name}, ` : ''}here is an exclusive Nest Tracker offer: ${couponValue(c)}${extra}.`
     + ` Use code ${c.code} when you pay for your registration${c.valid_to ? ` before ${c.valid_to}` : ''}. Register here: ${site}/signup`
 }
 export const couponWhatsapp = (c, opts = {}) => whatsappLink(c.phone || opts.phone || '', couponMessage(c, opts))

@@ -1,8 +1,8 @@
 {
   "id": "/admin/",
-  "name": "YOLO Nest Admin",
-  "short_name": "YOLO Admin",
-  "description": "Owner dashboard for YOLO Nest.",
+  "name": "Nest Tracker Admin",
+  "short_name": "Nest Admin",
+  "description": "Owner dashboard for Nest Tracker.",
   "start_url": "/admin/",
   "scope": "/admin",
   "display": "standalone",

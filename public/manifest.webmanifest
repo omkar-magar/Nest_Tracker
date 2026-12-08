@@ -1,8 +1,8 @@
 {
   "id": "/",
-  "name": "YOLO Nest Co-Living",
-  "short_name": "YOLO Nest",
-  "description": "Rooms, amenities and bookings at YOLO Nest, Hinjewadi Phase 1, Pune.",
+  "name": "Nest Tracker Co-Living",
+  "short_name": "Nest Tracker",
+  "description": "Rooms, amenities and bookings at Nest Tracker, Hinjewadi Phase 1, Pune.",
   "start_url": "/?source=pwa",
   "scope": "/",
   "display": "standalone",

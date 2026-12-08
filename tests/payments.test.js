@@ -116,7 +116,7 @@ describe('razorpayProvider', () => {
       fakeRazorpay((o) => o.modal.ondismiss())
       await razorpayProvider.collect(order)
       expect(opts).toMatchObject({
-        key: 'rzp_test', order_id: 'order_1', amount: 750000, currency: 'INR', name: 'YOLO Nest', description: 'Rent', prefill: { name: 'Asha' },
+        key: 'rzp_test', order_id: 'order_1', amount: 750000, currency: 'INR', name: 'Nest Tracker', description: 'Rent', prefill: { name: 'Asha' },
       })
       expect(instance.open).toHaveBeenCalled()
     })

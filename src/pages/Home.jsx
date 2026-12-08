@@ -34,7 +34,7 @@ export default function Home() {
     <>
       <Hero scrollTo={scrollTo} />
 
-      <Section id="why" title="Why choose YOLO Nest">
+      <Section id="why" title="Why choose Nest Tracker">
         <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {highlights.map((h) => (
             <li key={h.title} className="rounded-2xl border border-navy/10 bg-white p-5">
@@ -50,7 +50,7 @@ export default function Home() {
         <RoomPreview />
       </Section>
 
-      <Section id="photos" title="Inside YOLO Nest">
+      <Section id="photos" title="Inside Nest Tracker">
         <PhotoGallery />
       </Section>
 

@@ -13,13 +13,13 @@ const STEPS = {
     'Open this page in Chrome.',
     'Tap the ⋮ menu at the top right.',
     'Tap “Install app” (or “Add to Home screen”), then “Install”.',
-    'Open YOLO Nest from your home screen or app drawer.',
+    'Open Nest Tracker from your home screen or app drawer.',
   ],
   ios: [
     'Open this page in Safari.',
     'Tap the Share button (the square with an arrow pointing up) in the toolbar.',
     'Scroll down and tap “Add to Home Screen”.',
-    'Keep the name “YOLO Nest” and tap “Add”. The app appears on your home screen.',
+    'Keep the name “Nest Tracker” and tap “Add”. The app appears on your home screen.',
   ],
   desktop: [
     'Chrome or Edge: click the install icon at the right end of the address bar, then “Install”.',
@@ -58,7 +58,7 @@ export default function Download() {
 
   return (
     <>
-      <PageHeader title="Get the YOLO Nest app" intro="Install YOLO Nest on your phone or computer: rooms, bookings, bills and complaints in one tap, no app store needed." />
+      <PageHeader title="Get the Nest Tracker app" intro="Install Nest Tracker on your phone or computer: rooms, bookings, bills and complaints in one tap, no app store needed." />
       <div className="mx-auto w-full max-w-6xl px-4 py-10 text-navy">
         <section id="install" className="scroll-mt-16">
           <div role="tablist" aria-label="Your device" className="flex flex-wrap gap-2">
@@ -76,7 +76,7 @@ export default function Download() {
               <div className="flex items-center gap-4">
                 <img src="/icons/public-192.png" alt="" className="h-16 w-16 rounded-2xl border border-navy/10" />
                 <div>
-                  <h2 className="text-xl font-bold">YOLO Nest</h2>
+                  <h2 className="text-xl font-bold">Nest Tracker</h2>
                   <p className="text-sm text-slate-600">Co-living, Hinjewadi Phase 1, Pune</p>
                 </div>
               </div>

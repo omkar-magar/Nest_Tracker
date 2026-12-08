@@ -9,7 +9,7 @@ export default function Footer() {
     <footer className="bg-navy text-white">
       <div className="mx-auto grid max-w-6xl gap-8 px-4 py-12 sm:grid-cols-2 lg:grid-cols-4">
         <div>
-          <p className="text-xl font-extrabold">YOLO <span className="font-semibold tracking-[0.2em] text-gold">nest</span></p>
+          <p className="text-xl font-extrabold">Nest <span className="font-semibold tracking-[0.2em] text-gold">tracker</span></p>
           <p className="mt-2 text-sm text-white/75">{brand.tagline}</p>
           <p className="mt-3 text-sm text-white/75">Co-living in Hinjewadi Phase 1, Pune: monthly and daily PG beds, 1BHK flat, lodge rooms and an Airbnb-style stay.</p>
         </div>

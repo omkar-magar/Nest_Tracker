@@ -35,10 +35,10 @@ describe('formatDate / formatDateTime', () => {
 
 describe('waNumber', () => {
   it('adds the India country code to a bare 10-digit mobile', () => {
-    expect(waNumber('8483878098')).toBe('918483878098')
+    expect(waNumber('0000000000')).toBe('910000000000')
   })
   it('strips spaces, dashes and plus signs', () => {
-    expect(waNumber('+91 84838-78098')).toBe('918483878098')
+    expect(waNumber('+91 00000-00000')).toBe('910000000000')
   })
   it('leaves longer numbers alone', () => {
     expect(waNumber('447911123456')).toBe('447911123456')
@@ -51,11 +51,11 @@ describe('waNumber', () => {
 
 describe('whatsappLink', () => {
   it('builds a wa.me link without text', () => {
-    expect(whatsappLink('8483878098')).toBe('https://wa.me/918483878098')
+    expect(whatsappLink('0000000000')).toBe('https://wa.me/910000000000')
   })
   it('url-encodes the message', () => {
-    expect(whatsappLink('8483878098', 'Hi there & welcome')).toBe(
-      'https://wa.me/918483878098?text=Hi%20there%20%26%20welcome',
+    expect(whatsappLink('0000000000', 'Hi there & welcome')).toBe(
+      'https://wa.me/910000000000?text=Hi%20there%20%26%20welcome',
     )
   })
 })

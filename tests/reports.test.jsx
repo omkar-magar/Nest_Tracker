@@ -31,7 +31,7 @@ describe('register helpers', () => {
 
   it('leaves register-occupied space out of the vacancy message', () => {
     const room = { room_no: '101', ac_type: 'AC', room_type: 'double', price: 7000, billing_period: 'month', beds: [{ status: 'available' }, { status: 'available' }] }
-    const opts = { brandName: 'YOLO Nest', phone: '1', url: 'u' }
+    const opts = { brandName: 'Nest Tracker', phone: '1', url: 'u' }
     expect(pg.vacancyMessage([room], opts)).toContain('2 beds free')
     expect(pg.vacancyMessage([room], { ...opts, taken: () => 1 })).toContain('1 bed free')
     expect(pg.vacancyMessage([room], { ...opts, taken: () => 3 })).toContain('full')
@@ -134,10 +134,10 @@ describe('reports', () => {
 
   it('has a guest register report by wing', async () => {
     asRole('admin')
-    db.rpcs.register_summary = { data: { totals: {}, properties: [{ id: 'P1', name: 'YOLO Nest A wing', guests: 58, rooms_occupied: 29, rooms_total: 30, rent_roll: 556139 }] }, error: null }
+    db.rpcs.register_summary = { data: { totals: {}, properties: [{ id: 'P1', name: 'Nest Tracker A wing', guests: 58, rooms_occupied: 29, rooms_total: 30, rent_roll: 556139 }] }, error: null }
     render(<MemoryRouter><Reports /></MemoryRouter>)
     await userEvent.selectOptions(screen.getByLabelText('Report'), 'register')
-    expect(await screen.findByText('YOLO Nest A wing')).toBeInTheDocument()
+    expect(await screen.findByText('Nest Tracker A wing')).toBeInTheDocument()
     expect(screen.getByText('₹5,56,139')).toBeInTheDocument()
     expect(supabase.rpc).toHaveBeenCalledWith('register_summary', { p_property: null })
   })

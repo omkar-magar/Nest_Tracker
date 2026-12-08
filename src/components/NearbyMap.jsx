@@ -2,7 +2,7 @@ import { memo, useEffect, useState } from 'react'
 import { nearby } from '../data/site'
 import Img from './Img'
 
-// Flat animated nearby map: YOLO PG in the centre, dashed routes flowing out to nearby places.
+// Flat animated nearby map: Nest Tracker in the centre, dashed routes flowing out to nearby places.
 // Places, distances and notes live in src/data/site.js (nearby). Hover/tap a dot to show its card.
 
 const ICONS = {
@@ -94,7 +94,7 @@ function NearbyMap() {
         className="nearby-map font-sans"
         viewBox="0 0 600 420"
         role="img"
-        aria-label={`Map of places near YOLO PG: ${places.map((p) => `${p.name} (${p.km} km)`).join(', ')}`}
+        aria-label={`Map of places near Nest Tracker: ${places.map((p) => `${p.name} (${p.km} km)`).join(', ')}`}
       >
         <defs>
           {places.map((p, i) => (
@@ -109,10 +109,10 @@ function NearbyMap() {
           <path key={p.name} className={`nm-route${i === active ? ' hot' : ''}`} mask={drawn ? undefined : `url(#nm-m${i})`} d={ROUTES[p.icon].d} />
         ))}
 
-        {/* centre (YOLO PG) */}
+        {/* centre (Nest Tracker) */}
         <circle className="nm-ping" cx={CENTER.x} cy={CENTER.y} r="13" />
-        <circle className="nm-dot" cx={CENTER.x} cy={CENTER.y} r="13"><title>YOLO PG</title></circle>
-        <text x={CENTER.x + 20} y={CENTER.y - 16} className="nm-label">YOLO PG</text>
+        <circle className="nm-dot" cx={CENTER.x} cy={CENTER.y} r="13"><title>Nest Tracker</title></circle>
+        <text x={CENTER.x + 20} y={CENTER.y - 16} className="nm-label">Nest Tracker</text>
 
         {/* destinations: each pops in as its line arrives */}
         {places.map((p, i) => {
@@ -171,7 +171,7 @@ function NearbyMap() {
             </span>
             <div className="min-w-0">
               <p className="truncate font-semibold leading-tight text-navy">{current.name}</p>
-              <p className="text-xs text-slate-500">~{current.km} km from YOLO PG</p>
+              <p className="text-xs text-slate-500">~{current.km} km from Nest Tracker</p>
             </div>
           </div>
           {current.image && (

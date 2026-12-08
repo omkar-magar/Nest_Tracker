@@ -40,11 +40,11 @@ export default function Navbar() {
   return (
     <header className="sticky top-0 z-40 border-b border-navy/10 bg-cream/90 text-navy backdrop-blur">
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4">
-        <Link to="/" onClick={close} className="flex items-center gap-2" aria-label="YOLO nest home">
+        <Link to="/" onClick={close} className="flex items-center gap-2" aria-label="Nest Tracker home">
           <img src="/images/logo.png" alt="" className="h-9 w-auto mix-blend-multiply" />
           <span className="flex flex-col text-left leading-none">
-            <span className="text-lg font-extrabold tracking-tight">YOLO</span>
-            <span className="-mt-0.5 text-sm font-semibold tracking-[0.2em] text-gold">nest</span>
+            <span className="text-lg font-extrabold tracking-tight">Nest</span>
+            <span className="-mt-0.5 text-sm font-semibold tracking-[0.2em] text-gold">tracker</span>
           </span>
         </Link>
         <nav aria-label="Main" className="hidden gap-7 text-[15px] text-navy/80 md:flex">

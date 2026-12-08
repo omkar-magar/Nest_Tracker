@@ -105,12 +105,12 @@ describe('usePwaIdentity', () => {
   const head = (sel, attr) => document.head.querySelector(sel)?.getAttribute(attr)
 
   it.each([
-    ['/', '/manifest.webmanifest', 'YOLO Nest'],
-    ['/rooms', '/manifest.webmanifest', 'YOLO Nest'],
-    ['/staff', '/manifest-staff.webmanifest', 'YOLO Staff'],
-    ['/staff/login', '/manifest-staff.webmanifest', 'YOLO Staff'],
-    ['/staff/manager', '/manifest-manager.webmanifest', 'YOLO Manager'],
-    ['/admin', '/manifest-admin.webmanifest', 'YOLO Admin'],
+    ['/', '/manifest.webmanifest', 'Nest Tracker'],
+    ['/rooms', '/manifest.webmanifest', 'Nest Tracker'],
+    ['/staff', '/manifest-staff.webmanifest', 'Nest Staff'],
+    ['/staff/login', '/manifest-staff.webmanifest', 'Nest Staff'],
+    ['/staff/manager', '/manifest-manager.webmanifest', 'Nest Manager'],
+    ['/admin', '/manifest-admin.webmanifest', 'Nest Admin'],
   ])('on %s it points the head at %s', (path, manifest, title) => {
     renderHook(() => usePwaIdentity(), { wrapper: wrapper(path) })
     expect(head('link[rel="manifest"]', 'href')).toBe(manifest)

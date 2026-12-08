@@ -8,7 +8,7 @@ export default function Amenities() {
   const { data, error, loading, reload } = useQuery('amenities', loadAmenities, { staleTime: 5 * 60_000 })
   return (
     <>
-      <PageHeader title="Amenities" intro="Everything residents can use at YOLO Nest. Photos are of the actual facilities in our building." />
+      <PageHeader title="Amenities" intro="Everything residents can use at Nest Tracker. Photos are of the actual facilities in our building." />
       <div className="mx-auto w-full max-w-6xl px-4 py-10 text-navy">
         {loading && <Spinner label="Loading amenities" />}
         <ErrorBox error={error} onRetry={reload} />
@@ -18,10 +18,10 @@ export default function Amenities() {
               <article key={a.id} className="overflow-hidden rounded-2xl border border-navy/10 bg-white">
                 {a.image ? (
                   <div className="relative">
-                    <Img src={a.image} alt={`${a.title} at YOLO Nest`} className="h-52 w-full object-cover" />
+                    <Img src={a.image} alt={`${a.title} at Nest Tracker`} className="h-52 w-full object-cover" />
                     <div className="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-navy/70 to-transparent" />
                     <span className="absolute bottom-2 left-3 rounded-full bg-white/90 px-2.5 py-0.5 text-[11px] font-semibold text-navy">
-                      Actual photo · YOLO Nest
+                      Actual photo · Nest Tracker
                     </span>
                     <PanoButton src={a.pano} fallback={a.image} title={a.title} className="absolute right-3 top-3" />
                   </div>

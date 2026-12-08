@@ -1,7 +1,7 @@
 export const brand = {
-  name: 'YOLO Nest',
+  name: 'Nest Tracker',
   tagline: 'Live Better, Live Together.',
-  phone: '8483878098',
+  phone: '0000000000',
   address: 'Near Hirai Sitai Mandir, Parkhe Vasti, Hinjewadi Phase 1, Pune 411057',
   mapQuery: 'Hirai Sitai Mandir Parkhe Vasti Hinjewadi Phase 1 Pune',
   // Add real links like { label: 'Instagram', href: 'https://...' }. The footer hides this block while it is empty.

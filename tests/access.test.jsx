@@ -38,7 +38,7 @@ describe('Navbar', () => {
   })
   it('logo links home and has an accessible name', () => {
     show('/rooms')
-    expect(screen.getByRole('link', { name: 'YOLO nest home' })).toHaveAttribute('href', '/')
+    expect(screen.getByRole('link', { name: 'Nest Tracker home' })).toHaveAttribute('href', '/')
   })
   it('highlights the current page link', () => {
     show('/rooms')

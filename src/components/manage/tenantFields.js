@@ -54,7 +54,7 @@ export const RULES = [
   ['Property care', 'Any damage to rooms, furniture, appliances, fixtures or common areas caused by negligence will be recovered from the resident and may be deducted from the security deposit.'],
   ['Discipline & cleanliness', 'Residents must maintain cleanliness, hygiene and respectful behaviour at all times.'],
   ['Misconduct', 'Illegal activities, nuisance, or intoxication causing disturbance, or misconduct may result in immediate termination of accommodation without prior notice.'],
-  ['Management rights', 'YOLO Nest Coliving reserves the right to update or modify these rules whenever necessary for the safety, security and comfort of all residents.'],
+  ['Management rights', 'Nest Tracker Coliving reserves the right to update or modify these rules whenever necessary for the safety, security and comfort of all residents.'],
 ]
 
 export const tenantFormValue = (profile) => {

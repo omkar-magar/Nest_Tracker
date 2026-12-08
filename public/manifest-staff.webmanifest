@@ -1,8 +1,8 @@
 {
   "id": "/staff/",
-  "name": "YOLO Nest Staff",
-  "short_name": "YOLO Staff",
-  "description": "Daily operations for YOLO Nest employees.",
+  "name": "Nest Tracker Staff",
+  "short_name": "Nest Staff",
+  "description": "Daily operations for Nest Tracker employees.",
   "start_url": "/staff/",
   "scope": "/staff",
   "display": "standalone",

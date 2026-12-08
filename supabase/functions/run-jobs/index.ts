@@ -20,7 +20,7 @@ type Row = {
 }
 
 const absolute = (link: string | null) =>
-  link ? (link.startsWith('http') ? link : (env('SITE_URL') || 'https://yolonest.in') + link) : ''
+  link ? (link.startsWith('http') ? link : (env('SITE_URL') || 'https://nest-tracker-xi.vercel.app') + link) : ''
 const intl = (phone: string) => (phone.length === 10 ? `91${phone}` : phone)
 
 async function sendEmail(r: Row) {
@@ -29,7 +29,7 @@ async function sendEmail(r: Row) {
     method: 'POST',
     headers: { Authorization: `Bearer ${env('RESEND_API_KEY')}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      from: env('MAIL_FROM') || 'YOLO Nest <no-reply@yolonest.in>', to: r.to_email, subject: r.subject || 'YOLO Nest',
+      from: env('MAIL_FROM') || 'Nest Tracker <no-reply@example.com>', to: r.to_email, subject: r.subject || 'Nest Tracker',
       text: r.body + (r.link ? `\n\n${absolute(r.link)}` : ''),
     }),
   })
@@ -65,10 +65,10 @@ async function sendWhatsapp(r: Row) {
 // deno-lint-ignore no-explicit-any
 async function sendPush(r: Row, admin: any) {
   if (!env('VAPID_PUBLIC_KEY') || !env('VAPID_PRIVATE_KEY')) return 'skip:VAPID keys not set'
-  webpush.setVapidDetails(env('VAPID_SUBJECT') || 'mailto:owner@yolonest.in', env('VAPID_PUBLIC_KEY'), env('VAPID_PRIVATE_KEY'))
+  webpush.setVapidDetails(env('VAPID_SUBJECT') || 'mailto:owner@example.com', env('VAPID_PUBLIC_KEY'), env('VAPID_PRIVATE_KEY'))
   const { data: subs } = await admin.from('push_subscriptions').select('*').eq('user_id', r.user_id)
   if (!subs?.length) return 'skip:no device subscribed'
-  const payload = JSON.stringify({ title: r.subject || 'YOLO Nest', body: r.body, url: r.link || '/' })
+  const payload = JSON.stringify({ title: r.subject || 'Nest Tracker', body: r.body, url: r.link || '/' })
   for (const s of subs) {
     try {
       await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, payload)

@@ -5,8 +5,8 @@ import { formatDate, rupees } from '../../services/format'
 
 const reminder = (c) =>
   c.days_overdue > 0
-    ? `Hi ${c.full_name}, this is YOLO Nest. Your payment due on ${formatDate(c.next_due_date)} is overdue. Please pay from your dashboard. Thank you.`
-    : `Hi ${c.full_name}, this is YOLO Nest. A reminder that your payment is due on ${formatDate(c.next_due_date)}. Thank you.`
+    ? `Hi ${c.full_name}, this is Nest Tracker. Your payment due on ${formatDate(c.next_due_date)} is overdue. Please pay from your dashboard. Thank you.`
+    : `Hi ${c.full_name}, this is Nest Tracker. A reminder that your payment is due on ${formatDate(c.next_due_date)}. Thank you.`
 
 const soon = (c) => {
   if (!c.next_due_date || c.days_overdue > 0) return false

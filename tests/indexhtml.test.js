@@ -17,12 +17,12 @@ describe('index.html PWA identity', () => {
   beforeEach(() => { document.head.innerHTML = '' })
 
   it.each([
-    ['/admin/login', '/manifest-admin.webmanifest', 'YOLO Admin'],
-    ['/admin', '/manifest-admin.webmanifest', 'YOLO Admin'],
-    ['/staff/login', '/manifest-staff.webmanifest', 'YOLO Staff'],
-    ['/staff/manager', '/manifest-manager.webmanifest', 'YOLO Manager'],
-    ['/', '/manifest.webmanifest', 'YOLO Nest'],
-    ['/location', '/manifest.webmanifest', 'YOLO Nest'],
+    ['/admin/login', '/manifest-admin.webmanifest', 'Nest Admin'],
+    ['/admin', '/manifest-admin.webmanifest', 'Nest Admin'],
+    ['/staff/login', '/manifest-staff.webmanifest', 'Nest Staff'],
+    ['/staff/manager', '/manifest-manager.webmanifest', 'Nest Manager'],
+    ['/', '/manifest.webmanifest', 'Nest Tracker'],
+    ['/location', '/manifest.webmanifest', 'Nest Tracker'],
   ])('%s gets %s', (path, manifest, title) => {
     run(path)
     expect(attr('link[rel="manifest"]', 'href')).toBe(manifest)

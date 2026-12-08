@@ -82,11 +82,11 @@ describe('pure helpers', () => {
       { room_no: '101', ac_type: 'AC', room_type: 'double', price: 7500, billing_period: 'month', beds: [{ status: 'available' }, { is_occupied: true }] },
       { room_no: '102', ac_type: 'AC', room_type: 'double', price: 7000, billing_period: 'month', beds: [{ is_reserved: true }] },
     ]
-    const msg = pg.vacancyMessage(rooms, { brandName: 'YOLO Nest', phone: '1', url: 'u' })
+    const msg = pg.vacancyMessage(rooms, { brandName: 'Nest Tracker', phone: '1', url: 'u' })
     expect(msg).toContain('Room 101')
     expect(msg).toContain('1 bed free')
     expect(msg).not.toContain('Room 102')
-    expect(pg.vacancyMessage([rooms[1]], { brandName: 'YOLO Nest', phone: '1', url: 'u' })).toContain('full')
+    expect(pg.vacancyMessage([rooms[1]], { brandName: 'Nest Tracker', phone: '1', url: 'u' })).toContain('full')
   })
   it('needs an emergency contact to save a tenant', () => {
     expect(validateTenant({ full_name: 'A', phone: '9876543210' })).toMatch(/emergency contact/)

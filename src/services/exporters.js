@@ -358,7 +358,7 @@ export async function pdfReportBlob(name, sections, options = {}) {
       let x = M
       if (logo) {
         doc.setFillColor(255, 255, 255); doc.roundedRect(M, 6, 32, 28, 4, 4, 'F')
-        try { doc.addImage(logo, 'JPEG', M + 3, 8, 26, 23) } catch { /* not an image: skip the logo */ }
+        try { doc.addImage(logo, 'PNG', M + 3, 8, 26, 23) } catch { /* not an image: skip the logo */ }
         x = M + 42
       }
       doc.setTextColor(255, 255, 255); doc.setFont('helvetica', 'bold'); doc.setFontSize(12)

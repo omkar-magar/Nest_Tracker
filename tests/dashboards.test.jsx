@@ -628,7 +628,7 @@ describe('Admin dashboard', () => {
       db.tables.bills = { data: [b()], error: null }
       await open('Dues')
       const href = decodeURIComponent((await screen.findByRole('link', { name: 'WhatsApp' })).getAttribute('href'))
-      expect(href).toContain('Hi Asha Rao, this is YOLO Nest. Your payment of ₹1,000 (Rent)')
+      expect(href).toContain('Hi Asha Rao, this is Nest Tracker. Your payment of ₹1,000 (Rent)')
     })
   })
 

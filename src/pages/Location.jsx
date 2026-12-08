@@ -16,7 +16,7 @@ export default function Location() {
       <div className="mx-auto w-full max-w-6xl px-4 py-10 text-navy">
         <div className="grid gap-6 lg:grid-cols-5">
           <iframe
-            title="YOLO Nest on Google Maps"
+            title="Nest Tracker on Google Maps"
             className="h-80 w-full rounded-2xl border border-navy/10 lg:col-span-3 lg:h-full lg:min-h-96"
             loading="lazy"
             src={mapSrc}

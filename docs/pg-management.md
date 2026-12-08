@@ -97,7 +97,7 @@ each status change → the resident (guardian copy if they consented). Board sta
    | Secret | For |
    |---|---|
    | `CRON_SECRET` | protects `run-jobs` (required) |
-   | `SITE_URL` | links inside messages, e.g. `https://yolonest.in` (also set it in Settings → Rules) |
+   | `SITE_URL` | links inside messages, e.g. `https://nest-tracker-xi.vercel.app` (also set it in Settings → Rules) |
    | `RESEND_API_KEY`, `MAIL_FROM` | email reminders, receipts, the owner's monthly report |
    | `MSG91_AUTH_KEY`, `MSG91_SENDER`, `MSG91_TEMPLATE_ID` | SMS (DLT-registered template with one variable) |
    | `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_ID` | WhatsApp Cloud API |

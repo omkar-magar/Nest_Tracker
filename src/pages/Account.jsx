@@ -226,7 +226,7 @@ function AccountDashboard({ registration, unregistered }) {
       </div>
       {unregistered && <div className="mt-4"><Notice tone="warn">You have not sent your registration form yet. <Link className="font-semibold underline" to="/signup">Fill in the registration form</Link> to choose your room.</Notice></div>}
       {state?.justBooked && <div className="mt-4"><Notice tone="ok">Your beds are reserved. Pay the bills below to confirm your booking.</Notice></div>}
-      {resident && <div className="mt-4"><Notice tone="ok">Your registration is approved. Welcome to YOLO Nest!</Notice></div>}
+      {resident && <div className="mt-4"><Notice tone="ok">Your registration is approved. Welcome to Nest Tracker!</Notice></div>}
 
       <div className="mt-5 lg:grid lg:grid-cols-[13rem_1fr] lg:gap-8">
         {/* sections: a left menu on wide screens, a sticky row of chips under the site header on phones */}

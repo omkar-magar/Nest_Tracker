@@ -3,7 +3,7 @@ import { formatDate, rupees } from '../../services/format'
 import { isDaily, stayLabel } from '../../services/registration'
 
 export function statusMessage(r) {
-  if (r.state === 'active') return ['ok', 'Your registration is approved. Welcome to YOLO Nest!']
+  if (r.state === 'active') return ['ok', 'Your registration is approved. Welcome to Nest Tracker!']
   if (r.state === 'ended') return ['warn', 'Thank you for staying with us! Your stay has ended. To stay with us again, use Register again below.']
   if (r.approval === 'rejected') return ['warn', 'Your registration needs attention. Please contact your manager.']
   if (r.state === 'pending' && r.stay_type && r.payment_mode === 'online' && r.payment_status !== 'paid') return ['warn', 'Waiting for payment. Your registration has been received.']
@@ -15,7 +15,7 @@ export default function RegistrationStatus({ registration, reload, children }) {
   const active = registration.state === 'active'
   const [tone, message] = statusMessage(registration)
   return <div className="mx-auto max-w-3xl space-y-5 px-4 py-10 text-navy">
-    <h1 className="text-2xl font-bold">Your stay at YOLO Nest</h1>
+    <h1 className="text-2xl font-bold">Your stay at Nest Tracker</h1>
     <Notice tone={tone}>{message}</Notice>
     {registration.state === 'pending' && registration.stay_type && <ChosenStay r={registration} />}
     {children}

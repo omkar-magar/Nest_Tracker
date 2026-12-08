@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { act, render, screen } from '@testing-library/react'
 import { ScopeProvider, useScope } from '../src/components/manage/kit'
 
-const wings = [{ id: 'P1', name: 'YOLO Nest A wing' }, { id: 'P2', name: 'YOLO Nest B wing' }]
+const wings = [{ id: 'P1', name: 'Nest Tracker A wing' }, { id: 'P2', name: 'Nest Tracker B wing' }]
 let scope
 function Probe() {
   scope = useScope()

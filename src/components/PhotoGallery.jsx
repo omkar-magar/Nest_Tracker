@@ -5,7 +5,7 @@ import { gallery } from '../data/site'
 // Grid of real photos of the PG. Each photo opens full size in a new tab.
 export default function PhotoGallery({ limit = gallery.length }) {
   return (
-    <ul className="grid grid-cols-2 gap-3 md:grid-cols-4" aria-label="Photos of YOLO Nest">
+    <ul className="grid grid-cols-2 gap-3 md:grid-cols-4" aria-label="Photos of Nest Tracker">
       {gallery.slice(0, limit).map((p) => (
         <li key={p.src}>
           <a href={photoUrl(p.src)} target="_blank" rel="noreferrer"

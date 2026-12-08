@@ -11,10 +11,10 @@
     <script id="pwa-identity">
       (function () {
         var p = location.pathname
-        var id = p.indexOf('/admin') === 0 ? ['/manifest-admin.webmanifest', 'YOLO Admin', '#1c1f4a', '/icons/admin-192.png']
-          : p.indexOf('/staff/manager') === 0 ? ['/manifest-manager.webmanifest', 'YOLO Manager', '#1c1f4a', '/icons/admin-192.png']
-          : p.indexOf('/staff') === 0 ? ['/manifest-staff.webmanifest', 'YOLO Staff', '#1c1f4a', '/icons/staff-192.png']
-          : ['/manifest.webmanifest', 'YOLO Nest', '#fbfaf6', '/icons/public-192.png']
+        var id = p.indexOf('/admin') === 0 ? ['/manifest-admin.webmanifest', 'Nest Admin', '#1c1f4a', '/icons/admin-192.png']
+          : p.indexOf('/staff/manager') === 0 ? ['/manifest-manager.webmanifest', 'Nest Manager', '#1c1f4a', '/icons/admin-192.png']
+          : p.indexOf('/staff') === 0 ? ['/manifest-staff.webmanifest', 'Nest Staff', '#1c1f4a', '/icons/staff-192.png']
+          : ['/manifest.webmanifest', 'Nest Tracker', '#fbfaf6', '/icons/public-192.png']
         function add(tag, attrs) {
           var el = document.createElement(tag)
           for (var k in attrs) el.setAttribute(k, attrs[k])
@@ -29,7 +29,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-    <title>YOLO Nest Co-Living</title>
+    <title>Nest Tracker Co-Living</title>
   </head>
   <body class="bg-cream font-sans">
     <div id="root"></div>

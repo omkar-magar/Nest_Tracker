@@ -98,7 +98,7 @@ export default function Signup() {
   return (
     <div className="mx-auto w-full max-w-3xl px-4 py-12 text-navy">
       <h1 className="text-2xl font-bold">Resident registration</h1>
-      <p className="mt-1 text-sm text-slate-600">Verify your email, fill in the YOLO Nest Coliving registration form and choose your room, then pay. Your manager confirms your stay.</p>
+      <p className="mt-1 text-sm text-slate-600">Verify your email, fill in the Nest Tracker Coliving registration form and choose your room, then pay. Your manager confirms your stay.</p>
       <ol aria-label="Registration steps" className="mt-4 flex flex-wrap gap-2 text-sm">
         {STEPS.map(([k, label], i) => (
           <li key={k} aria-current={i === at ? 'step' : undefined}

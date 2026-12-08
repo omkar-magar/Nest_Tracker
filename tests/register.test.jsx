@@ -155,7 +155,7 @@ beforeEach(() => {
   resetMock()
   setAuth()
   localStorage.clear()
-  db.tables.properties = { data: [{ id: 'P1', name: 'Yolo Nest' }], error: null }
+  db.tables.properties = { data: [{ id: 'P1', name: 'Nest Tracker' }], error: null }
   db.rpcs.my_property_ids = { data: ['P1'], error: null }
   db.tables.rooms = { data: ROOMS, error: null }
   db.tables.register_guests = { data: GUESTS, error: null }

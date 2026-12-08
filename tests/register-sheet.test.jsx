@@ -53,7 +53,7 @@ const show = (ui) => render(<MemoryRouter initialEntries={['/admin/register/shee
 beforeEach(() => {
   resetMock()
   setAuth()
-  db.tables.properties = { data: [{ id: 'P1', name: 'Yolo Nest' }], error: null }
+  db.tables.properties = { data: [{ id: 'P1', name: 'Nest Tracker' }], error: null }
   db.rpcs.my_property_ids = { data: ['P1'], error: null }
   db.tables.rooms = { data: ['101', '102', '103'].map((room_no) => ({ room_no, floor: 1 })), error: null }
   db.tables.register_guests = { data: GUESTS, error: null }

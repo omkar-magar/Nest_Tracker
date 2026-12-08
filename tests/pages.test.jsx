@@ -610,11 +610,11 @@ describe('Amenities page', () => {
   it('labels real facility photos and uses an icon tile when there is no photo', async () => {
     renderAt(<Amenities />)
     await screen.findByRole('heading', { name: /Gym/ })
-    expect(screen.getByAltText('Gym at YOLO Nest')).toBeInTheDocument()
-    expect(screen.getAllByText('Actual photo · YOLO Nest').length).toBeGreaterThan(0)
+    expect(screen.getByAltText('Gym at Nest Tracker')).toBeInTheDocument()
+    expect(screen.getAllByText('Actual photo · Nest Tracker').length).toBeGreaterThan(0)
     const guard = screen.getByRole('heading', { name: /Security guard/ }).closest('article')
     expect(within(guard).queryByRole('img')).not.toBeInTheDocument()
-    expect(within(guard).queryByText('Actual photo · YOLO Nest')).not.toBeInTheDocument()
+    expect(within(guard).queryByText('Actual photo · Nest Tracker')).not.toBeInTheDocument()
   })
   it('links to the rooms page', async () => {
     renderAt(<Amenities />)
@@ -625,7 +625,7 @@ describe('Amenities page', () => {
 describe('Location page', () => {
   it('embeds the map for the PG address and links to directions', () => {
     renderAt(<Location />)
-    const frame = screen.getByTitle('YOLO Nest on Google Maps')
+    const frame = screen.getByTitle('Nest Tracker on Google Maps')
     expect(frame.getAttribute('src')).toContain(encodeURIComponent(brand.mapQuery))
     expect(screen.getByRole('link', { name: 'Get directions' }).getAttribute('href')).toContain(encodeURIComponent(brand.mapQuery))
     expect(screen.getByRole('link', { name: `Call ${brand.phone}` })).toHaveAttribute('href', `tel:+91${brand.phone}`)

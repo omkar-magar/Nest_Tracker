@@ -35,8 +35,8 @@ describe('ui primitives', () => {
     expect(screen.getByRole('link', { name: 'Rooms' })).toHaveAttribute('href', '/rooms')
   })
   it('Button with `href` renders a plain anchor', () => {
-    renderAt(<Button href="tel:+918483878098">Call</Button>)
-    expect(screen.getByRole('link', { name: 'Call' })).toHaveAttribute('href', 'tel:+918483878098')
+    renderAt(<Button href="tel:+910000000000">Call</Button>)
+    expect(screen.getByRole('link', { name: 'Call' })).toHaveAttribute('href', 'tel:+910000000000')
   })
   it('Button fires onClick but not when disabled', async () => {
     const fn = vi.fn()
@@ -647,7 +647,7 @@ describe('RoomsBoard', () => {
 describe('PhotoGallery', () => {
   it('shows every real photo with its alt text, linking to the full-size file', () => {
     render(<PhotoGallery />)
-    const list = screen.getByRole('list', { name: 'Photos of YOLO Nest' })
+    const list = screen.getByRole('list', { name: 'Photos of Nest Tracker' })
     expect(within(list).getAllByRole('listitem')).toHaveLength(gallery.length)
     gallery.forEach((p) => {
       const img = screen.getByAltText(p.alt)

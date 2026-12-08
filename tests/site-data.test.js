@@ -7,7 +7,7 @@ const root = resolve(__dirname, '..')
 
 describe('brand', () => {
   it('has the contact details the pages and footer rely on', () => {
-    expect(brand.name).toBe('YOLO Nest')
+    expect(brand.name).toBe('Nest Tracker')
     expect(brand.phone).toMatch(/^\d{10}$/)
     expect(brand.address).toBeTruthy()
     expect(brand.mapQuery).toBeTruthy()

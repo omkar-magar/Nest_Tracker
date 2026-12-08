@@ -1,6 +1,6 @@
 # Deploying to Render (staging)
 
-This creates a **separate** copy of YOLO Nest on Render. Your live Vercel + Supabase site is not touched and does not know this exists.
+This creates a **separate** copy of Nest Tracker on Render. Your live Vercel + Supabase site is not touched and does not know this exists.
 Render builds from the git branch `render-migration`, so the branch must be pushed to GitHub first.
 
 ## What gets created

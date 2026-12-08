@@ -179,7 +179,7 @@ function SpendModal({ c, onClose }) {
 // [Should] bulk SMS / WhatsApp / email to leads and past enquiries; opted-out leads are skipped
 function Bulk() {
   const [f, setF] = useState({ status: '', source: '', since: addDays(ymd(), -90) })
-  const [msg, setMsg] = useState({ sms: true, whatsapp: true, email: false, subject: '', body: 'Hi {{name}}, beds are available at YOLO Nest this month. Reply or call to book a visit.' })
+  const [msg, setMsg] = useState({ sms: true, whatsapp: true, email: false, subject: '', body: 'Hi {{name}}, beds are available at Nest Tracker this month. Reply or call to book a visit.' })
   const a = useAction()
   return (
     <Load loader={m.loadEnquiries}>

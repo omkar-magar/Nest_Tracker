@@ -226,7 +226,7 @@ function Dues() {
             <td className="px-4 py-3">{b.description}</td>
             <td className="px-4 py-3">{rupees(b.amount)}</td>
             <td className="px-4 py-3">{formatDate(b.due_date)}{late && <Badge tone="red"> {daysOverdue(b)}d late</Badge>}</td>
-            <td className="px-4 py-3"><ContactButtons phone={b.profiles?.phone} message={`Hi ${b.profiles?.full_name}, this is YOLO Nest. Your payment of ${rupees(b.amount)} (${b.description}) was due on ${formatDate(b.due_date)}.`} /></td>
+            <td className="px-4 py-3"><ContactButtons phone={b.profiles?.phone} message={`Hi ${b.profiles?.full_name}, this is Nest Tracker. Your payment of ${rupees(b.amount)} (${b.description}) was due on ${formatDate(b.due_date)}.`} /></td>
             <td className="px-4 py-3"><Button variant="outline" className="!py-1" onClick={() => window.confirm('Record this bill as paid in cash/transfer?') && run(() => api.recordCashPayment(b.id), reload)}>Mark paid</Button></td>
           </tr>
         ))

@@ -1,8 +1,8 @@
 # CLAUDE.md
 
-YOLO Nest Co-Living: the public marketing website for one PG in Hinjewadi Phase 1, Pune (monthly/daily PG beds, 1BHK flat, lodge rooms, Airbnb-style stay). Plain React 18 (JSX, no TypeScript) + Vite 6 + Tailwind v4 + react-router-dom. Supabase backend (see docs/setup.md): public site, customer/staff/admin dashboards, demo payments, three PWAs. Without Supabase env vars the public pages fall back to static content in `src/data/site.js`.
+Nest Tracker Co-Living: the public marketing website for one PG in Hinjewadi Phase 1, Pune (monthly/daily PG beds, 1BHK flat, lodge rooms, Airbnb-style stay). Plain React 18 (JSX, no TypeScript) + Vite 6 + Tailwind v4 + react-router-dom. Supabase backend (see docs/setup.md): public site, customer/staff/admin dashboards, demo payments, three PWAs. Without Supabase env vars the public pages fall back to static content in `src/data/site.js`.
 
-This repo used to hold the Nest_Tracker stay-management app (FastAPI backend + TS frontend). That code was removed; it lives in git history and in the stash `pre-yolo-nest: uncommitted Nest_Tracker work`. Don't bring any of it back unless the developer asks.
+The brand was renamed from YOLO Nest on 2026-12-09 (internal `yolo.*` storage keys and demo emails keep the old name). This repo used to hold an earlier Nest_Tracker stay-management app (FastAPI backend + TS frontend). That code was removed; it lives in git history and in the stash `pre-yolo-nest: uncommitted Nest_Tracker work`. Don't bring any of it back unless the developer asks.
 
 ## Where things are
 | Path | Role |
